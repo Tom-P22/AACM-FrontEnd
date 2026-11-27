@@ -11,7 +11,7 @@ import { useNow } from "../hooks/useNow";
 import QuickCreate from "../components/QuickCreate";
 import { matchesQuery } from "../utils/filters.js";
 
-function CatalogoDemo() {
+function CatalogoDemo({ isAuthenticated }) {
   const { products } = useContent();
   const [filtro, setFiltro] = useState("ALL");
   const [query, setQuery] = useState("");
@@ -63,7 +63,7 @@ function CatalogoDemo() {
 
   // Guardar/Actualizar la cantidad desde el modal
   const handleSaveModal = () => {
-    if (selectedProduct) {
+    if (isAuthenticated && selectedProduct) {
       const result = updateQuantity(selectedProduct, modalQuantity);
       if (result.success) handleCloseModal();
     }
@@ -71,7 +71,7 @@ function CatalogoDemo() {
 
   // Eliminar producto de la reserva desde el modal
   const handleRemoveModal = () => {
-    if (selectedProduct) {
+    if (isAuthenticated && selectedProduct) {
       const result = updateQuantity(selectedProduct, 0);
       if (result.success) handleCloseModal();
     }
@@ -138,7 +138,7 @@ function CatalogoDemo() {
                   <p className="card-text text-muted small flex-grow-1">
                     {p.descripcion}
                   </p>
-                  <button
+                  {isAuthenticated && <button
                     disabled={!inCart && available === 0}
                     className={`btn fw-bold mt-2 ${
                       inCart ? "btn-success" : "btn-primary"
@@ -158,7 +158,7 @@ function CatalogoDemo() {
                       } me-1`}
                     ></i>
                     {inCart ? `En el carrito (${qty})` : available === 0 ? "Sin disponibilidad" : "Agregar a Reservas"}
-                  </button>
+                  </button>}
                 </div>
               </div>
             </div>
@@ -219,7 +219,7 @@ function CatalogoDemo() {
                       <p className="text-muted mt-2">{selectedProduct.descripcion}</p>
                     </div>
 
-                    <div className="my-3">
+                    {isAuthenticated && <div className="my-3">
                       <label className="form-label fw-bold small">Cantidad:</label>
                       <div className="d-flex align-items-center gap-2">
                         <button
@@ -242,12 +242,12 @@ function CatalogoDemo() {
                           +
                         </button>
                       </div>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               </div>
               <div className="modal-footer justify-content-between">
-                {getItemQuantity(selectedProduct.id) > 0 ? (
+                {isAuthenticated && getItemQuantity(selectedProduct.id) > 0 ? (
                   <button
                     type="button"
                     className="btn btn-outline-danger"
@@ -266,7 +266,7 @@ function CatalogoDemo() {
                   >
                     Cancelar
                   </button>
-                  <button
+                  {isAuthenticated && <button
                     type="button"
                     className="btn btn-primary fw-bold"
                     onClick={handleSaveModal}
@@ -275,7 +275,7 @@ function CatalogoDemo() {
                     {getItemQuantity(selectedProduct.id) > 0
                       ? "Actualizar Reserva"
                       : "Agregar a Reservas"}
-                  </button>
+                  </button>}
                 </div>
               </div>
             </div>
@@ -288,5 +288,7 @@ function CatalogoDemo() {
 
 export default function Productos() {
   const { usesBackend, isAuthenticated } = useAuth();
-  return usesBackend ? <CatalogoCanchas isAuthenticated={isAuthenticated} /> : <CatalogoDemo />;
+  return usesBackend
+    ? <CatalogoCanchas isAuthenticated={isAuthenticated} />
+    : <CatalogoDemo isAuthenticated={isAuthenticated} />;
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { listActiveCourts } from "../../utils/gatewayCanchas.js";
 import { matchesQuery } from "../../utils/filters.js";
+import Dialog from "../Dialog.jsx";
 import ProductCard from "./ProductCard.jsx";
 
 const courtImages = {
@@ -15,6 +16,7 @@ export default function CatalogoCanchas({ isAuthenticated }) {
   const [requestId, setRequestId] = useState(0);
   const [state, setState] = useState({ loading: true, courts: [], error: null });
   const [query, setQuery] = useState("");
+  const [selectedCourt, setSelectedCourt] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,7 +75,10 @@ export default function CatalogoCanchas({ isAuthenticated }) {
                   categoria: "Canchas",
                   imagen: courtImages[court.tipoDeCancha] ?? "/img/CanchaSintetica.jpg",
                   precio: court.precio,
-                }}>
+                }}
+                  actionLabel="Reservar"
+                  onAdd={isAuthenticated ? () => setSelectedCourt(court) : undefined}
+                >
                   <dl className="mb-0">
                     {court.recinto && <><dt>Recinto</dt><dd>{court.recinto}</dd></>}
                     {court.direccion && <><dt>Dirección</dt><dd>{court.direccion}</dd></>}
@@ -84,6 +89,11 @@ export default function CatalogoCanchas({ isAuthenticated }) {
             ))}
           </div>
         </>
+      )}
+      {isAuthenticated && selectedCourt && (
+        <Dialog title={`Reservar ${selectedCourt.nombre}`} onClose={() => setSelectedCourt(null)}>
+          <p className="mb-0">La reserva en línea de esta cancha estará disponible cuando se conecten sus horarios y tarifas.</p>
+        </Dialog>
       )}
     </div>
   );

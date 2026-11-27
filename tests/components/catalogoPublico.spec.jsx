@@ -30,6 +30,7 @@ it("muestra el catálogo a visitantes y vuelve a él después de iniciar sesión
 
   expect(await screen.findByRole("heading", { name: "Cancha Central" })).toBeInTheDocument();
   expect(screen.getByRole("img", { name: "Cancha Central" })).toHaveAttribute("src", "/img/CanchaSintetica.jpg");
+  expect(screen.queryByRole("button", { name: "Reservar" })).not.toBeInTheDocument();
   expect(fetchCatalog).toHaveBeenCalledWith("/api/v1/canchas/catalogo", { signal: expect.any(AbortSignal) });
   await user.click(screen.getByRole("link", { name: "Inicia sesión para reservar" }));
   await user.type(screen.getByLabelText(/Correo Electrónico/), "vecino@example.com");
@@ -38,4 +39,6 @@ it("muestra el catálogo a visitantes y vuelve a él después de iniciar sesión
 
   expect(auth.login).toHaveBeenCalledWith("vecino@example.com", "clave de prueba");
   expect(await screen.findByRole("heading", { name: "Cancha Central" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Reservar" }));
+  expect(screen.getByRole("dialog", { name: "Reservar Cancha Central" })).toBeInTheDocument();
 });
