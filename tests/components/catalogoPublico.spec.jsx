@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals());
 it("muestra el catálogo a visitantes y vuelve a él después de iniciar sesión", async () => {
   const user = userEvent.setup();
   const fetchCatalog = vi.fn(async () => Response.json([
-    { idCancha: 7, nombre: "Cancha Central", activo: true, recinto: "Gimnasio Municipal" },
+    { idCancha: 7, nombre: "Cancha Central", activo: true, tipoDeCancha: "SINTETICA", recinto: "Gimnasio Municipal" },
   ]));
   vi.stubGlobal("fetch", fetchCatalog);
   auth.login.mockImplementation(async () => {
@@ -29,6 +29,7 @@ it("muestra el catálogo a visitantes y vuelve a él después de iniciar sesión
   </MemoryRouter>);
 
   expect(await screen.findByRole("heading", { name: "Cancha Central" })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Cancha Central" })).toHaveAttribute("src", "/img/CanchaSintetica.jpg");
   expect(fetchCatalog).toHaveBeenCalledWith("/api/v1/canchas/catalogo", { signal: expect.any(AbortSignal) });
   await user.click(screen.getByRole("link", { name: "Inicia sesión para reservar" }));
   await user.type(screen.getByLabelText(/Correo Electrónico/), "vecino@example.com");

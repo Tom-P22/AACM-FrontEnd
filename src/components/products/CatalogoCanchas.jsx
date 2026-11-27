@@ -2,6 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { listActiveCourts } from "../../utils/gatewayCanchas.js";
 import { matchesQuery } from "../../utils/filters.js";
+import ProductCard from "./ProductCard.jsx";
+
+const courtImages = {
+  PASTO_NATURAL: "/img/TallerFutbol.jpg",
+  SINTETICA: "/img/CanchaSintetica.jpg",
+  ARCILLA: "/img/CanchaTenisArcilla.jpg",
+  PARQUET: "/img/Basketball.jpg",
+};
 
 export default function CatalogoCanchas({ isAuthenticated }) {
   const [requestId, setRequestId] = useState(0);
@@ -30,7 +38,9 @@ export default function CatalogoCanchas({ isAuthenticated }) {
 
   return (
     <div className="container py-5">
-      <h1 className="h3 fw-bold mb-4">Catálogo de canchas</h1>
+      <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+        <h1 className="h3 fw-bold m-0">Catálogo de Canchas Deportivas</h1>
+      </div>
       {state.loading && <p role="status" className="text-muted">Cargando canchas…</p>}
       {state.error && (
         <div className="alert alert-warning" role="alert">
@@ -58,17 +68,18 @@ export default function CatalogoCanchas({ isAuthenticated }) {
           <div className="row g-4">
             {matches.map((court) => (
               <div className="col-md-6 col-lg-4" key={court.idCancha}>
-                <article className="card h-100 shadow-sm border-0">
-                  <div className="card-body">
-                    {court.tipoDeCancha && <p className="badge bg-primary-subtle text-primary">{court.tipoDeCancha}</p>}
-                    <h2 className="h5 card-title">{court.nombre}</h2>
-                    <dl className="mb-0">
-                      {court.recinto && <><dt>Recinto</dt><dd>{court.recinto}</dd></>}
-                      {court.direccion && <><dt>Dirección</dt><dd>{court.direccion}</dd></>}
-                      {Number.isInteger(court.capacidad) && <><dt>Capacidad</dt><dd>{court.capacidad} personas</dd></>}
-                    </dl>
-                  </div>
-                </article>
+                <ProductCard product={{
+                  nombre: court.nombre,
+                  categoria: "Canchas",
+                  imagen: courtImages[court.tipoDeCancha] ?? "/img/CanchaSintetica.jpg",
+                  precio: court.precio,
+                }}>
+                  <dl className="mb-0">
+                    {court.recinto && <><dt>Recinto</dt><dd>{court.recinto}</dd></>}
+                    {court.direccion && <><dt>Dirección</dt><dd>{court.direccion}</dd></>}
+                    {Number.isInteger(court.capacidad) && <><dt>Capacidad</dt><dd>{court.capacidad} personas</dd></>}
+                  </dl>
+                </ProductCard>
               </div>
             ))}
           </div>
