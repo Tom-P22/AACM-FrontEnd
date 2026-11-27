@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import CatalogoCanchas from "../components/products/CatalogoCanchas";
 import { useContent } from "../context/ContentContext";
 import { formatCLP } from "../utils/format";
 import { useCart } from "../context/CartContext";
@@ -10,14 +10,53 @@ import { BOOKING_HOURS, availableQuantity, localDate } from "../utils/reservatio
 import { useNow } from "../hooks/useNow";
 import QuickCreate from "../components/QuickCreate";
 import { matchesQuery } from "../utils/filters.js";
+import { listActiveCourts } from "../utils/gatewayCanchas.js";
 
-function CatalogoDemo({ isAuthenticated }) {
-  const { products } = useContent();
+const courtImages = {
+  PASTO_NATURAL: "/img/TallerFutbol.jpg",
+  SINTETICA: "/img/CanchaSintetica.jpg",
+  ARCILLA: "/img/CanchaTenisArcilla.jpg",
+  PARQUET: "/img/Basketball.jpg",
+};
+
+export default function Productos() {
+  const { usesBackend, isAuthenticated } = useAuth();
+  const { products: localProducts } = useContent();
+  const [catalog, setCatalog] = useState({ courts: [], loading: true, error: "" });
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [filtro, setFiltro] = useState("ALL");
   const [query, setQuery] = useState("");
   const { updateQuantity, getItemQuantity, date, time, setSchedule } = useCart();
   const { reservations } = useReservations();
   const now = useNow();
+
+  useEffect(() => {
+    if (!usesBackend) return;
+    const controller = new AbortController();
+    listActiveCourts(controller.signal)
+      .then((courts) => {
+        if (!controller.signal.aborted) setCatalog({ courts, loading: false, error: "" });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setCatalog({ courts: [], loading: false, error: error.message });
+      });
+    return () => controller.abort();
+  }, [usesBackend, catalogAttempt]);
+
+  const products = usesBackend ? [
+    ...catalog.courts.map((court) => ({
+      id: `cancha-${court.idCancha}`,
+      nombre: court.nombre,
+      categoria: "Canchas",
+      precio: court.precio,
+      imagen: courtImages[court.tipoDeCancha] ?? "/img/CanchaSintetica.jpg",
+      descripcion: [court.recinto, court.direccion].filter(Boolean).join(" · "),
+      capacidad: court.capacidad,
+      tipoDeCancha: court.tipoDeCancha,
+    })),
+    ...localProducts.filter((product) => product.categoria !== "Canchas"),
+  ] : localProducts;
+  const canEditReservation = isAuthenticated && !usesBackend;
   
   // Estado para controlar el modal y el producto seleccionado
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -47,11 +86,11 @@ function CatalogoDemo({ isAuthenticated }) {
     };
   }, [selectedProduct]);
 
-  const productosFiltrados = products.filter((p) => p.active !== false && (filtro === "ALL" || p.categoria === filtro) && matchesQuery(query, [p.nombre, p.descripcion, p.categoria]));
+  const productosFiltrados = products.filter((p) => p.active !== false && (filtro === "ALL" || p.categoria === filtro) && matchesQuery(query, [p.nombre, p.descripcion, p.categoria, p.tipoDeCancha]));
 
   // Abrir Modal de detalle
   const handleOpenModal = (product) => {
-    const currentQty = getItemQuantity(product.id);
+    const currentQty = canEditReservation ? getItemQuantity(product.id) : 0;
     setSelectedProduct(product);
     setModalQuantity(currentQty > 0 ? currentQty : 1);
   };
@@ -63,7 +102,7 @@ function CatalogoDemo({ isAuthenticated }) {
 
   // Guardar/Actualizar la cantidad desde el modal
   const handleSaveModal = () => {
-    if (isAuthenticated && selectedProduct) {
+    if (canEditReservation && selectedProduct) {
       const result = updateQuantity(selectedProduct, modalQuantity);
       if (result.success) handleCloseModal();
     }
@@ -71,7 +110,7 @@ function CatalogoDemo({ isAuthenticated }) {
 
   // Eliminar producto de la reserva desde el modal
   const handleRemoveModal = () => {
-    if (isAuthenticated && selectedProduct) {
+    if (canEditReservation && selectedProduct) {
       const result = updateQuantity(selectedProduct, 0);
       if (result.success) handleCloseModal();
     }
@@ -83,7 +122,7 @@ function CatalogoDemo({ isAuthenticated }) {
         <h2 className="h3 fw-bold m-0">
           Catálogo de Canchas y Artículos Deportivos
         </h2>
-        <QuickCreate type="products" />
+        {!usesBackend && <QuickCreate type="products" />}
         <select
           aria-label="Filtrar por categoría"
           className="form-select w-auto"
@@ -98,18 +137,37 @@ function CatalogoDemo({ isAuthenticated }) {
       </div>
 
       <div className="mb-3"><label htmlFor="producto-buscar" className="form-label">Buscar producto o cancha</label><input id="producto-buscar" type="search" className="form-control" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, descripción o categoría" /></div>
+      {usesBackend && !isAuthenticated && (
+        <p className="small"><Link to="/login" state={{ returnToCatalog: true }}>Inicia sesión para reservar</Link></p>
+      )}
       <div className="card border-0 shadow-sm p-3 mb-4">
         <div className="row g-3 align-items-end">
-          <div className="col-md-4"><label htmlFor="catalogo-fecha" className="form-label">Consultar disponibilidad</label><input id="catalogo-fecha" type="date" min={localDate(now)} value={date} className="form-control" onChange={(event) => setSchedule(event.target.value, time)} /></div>
-          <div className="col-md-4"><label htmlFor="catalogo-hora" className="form-label">Hora de inicio</label><select id="catalogo-hora" className="form-select" value={time} onChange={(event) => setSchedule(date, event.target.value)}><option value="">Selecciona una hora</option>{BOOKING_HOURS.map((hour) => <option key={hour} disabled={!date || new Date(`${date}T${hour}:00`) <= now}>{hour}</option>)}</select></div>
-          <div className="col-md-4"><p className="small text-muted mb-1">{date && time ? `Disponibilidad para ${date} a las ${time}.` : "Selecciona fecha y hora para consultar las unidades disponibles."}</p></div>
+          <div className="col-md-4"><label htmlFor="catalogo-fecha" className="form-label">Consultar disponibilidad</label><input id="catalogo-fecha" type="date" min={localDate(now)} value={usesBackend ? "" : date} disabled={usesBackend} className="form-control" onChange={(event) => setSchedule(event.target.value, time)} /></div>
+          <div className="col-md-4"><label htmlFor="catalogo-hora" className="form-label">Hora de inicio</label><select id="catalogo-hora" className="form-select" value={usesBackend ? "" : time} disabled={usesBackend} onChange={(event) => setSchedule(date, event.target.value)}><option value="">Selecciona una hora</option>{BOOKING_HOURS.map((hour) => <option key={hour} disabled={!date || new Date(`${date}T${hour}:00`) <= now}>{hour}</option>)}</select></div>
+          <div className="col-md-4"><p className="small text-muted mb-1">{usesBackend ? "La consulta de horarios en línea aún no está habilitada." : date && time ? `Disponibilidad para ${date} a las ${time}.` : "Selecciona fecha y hora para consultar las unidades disponibles."}</p></div>
         </div>
       </div>
+      {usesBackend && catalog.loading && <p role="status" className="text-muted">Cargando canchas.</p>}
+      {usesBackend && catalog.error && (
+        <div className="alert alert-warning" role="alert">
+          <p className="mb-2">{catalog.error}</p>
+          <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => {
+            setCatalog({ courts: [], loading: true, error: "" });
+            setCatalogAttempt((attempt) => attempt + 1);
+          }}>Reintentar</button>
+        </div>
+      )}
       <div className="row g-4">
         {productosFiltrados.map((p) => {
-          const qty = getItemQuantity(p.id);
+          const qty = canEditReservation ? getItemQuantity(p.id) : 0;
           const inCart = qty > 0;
-          const available = date && time ? availableQuantity(p, date, time, reservations) : capacity(p);
+          const available = usesBackend ? null : date && time ? availableQuantity(p, date, time, reservations) : capacity(p);
+          let actionLabel = "Mostrar más info";
+          if (isAuthenticated) {
+            if (usesBackend) actionLabel = "Reservar";
+            else if (inCart) actionLabel = `En el carrito (${qty})`;
+            else actionLabel = available === 0 ? "Sin disponibilidad" : "Agregar a Reservas";
+          }
 
           return (
             <div className="col-md-6 col-lg-4" key={p.id}>
@@ -129,23 +187,24 @@ function CatalogoDemo({ isAuthenticated }) {
                     <span className="badge bg-primary-subtle text-primary fw-bold px-2 py-1">
                       {p.categoria}
                     </span>
-                    <span className="fw-bold text-success fs-5">
+                    {Number.isFinite(p.precio) && <span className="fw-bold text-success fs-5">
                       {formatCLP(p.precio)}
-                    </span>
+                    </span>}
                   </div>
                   <h5 className="card-title fw-bold fs-6">{p.nombre}</h5>
-                  <p className={`small fw-semibold ${available > 0 ? "text-success" : "text-danger"}`}>{available > 0 ? `${available} ${date && time ? (available === 1 ? "disponible en este horario" : "disponibles en este horario") : (available === 1 ? "unidad por horario" : "unidades por horario")}` : "Sin disponibilidad"}</p>
+                  {available !== null && <p className={`small fw-semibold ${available > 0 ? "text-success" : "text-danger"}`}>{available > 0 ? `${available} ${date && time ? (available === 1 ? "disponible en este horario" : "disponibles en este horario") : (available === 1 ? "unidad por horario" : "unidades por horario")}` : "Sin disponibilidad"}</p>}
                   <p className="card-text text-muted small flex-grow-1">
                     {p.descripcion}
                   </p>
-                  {isAuthenticated && <button
-                    disabled={!inCart && available === 0}
+                  <button
+                    type="button"
+                    disabled={canEditReservation && !inCart && available === 0}
                     className={`btn fw-bold mt-2 ${
                       inCart ? "btn-success" : "btn-primary"
                     }`}
                     onClick={(e) => {
                       e.stopPropagation(); // Evita reabrir el modal al pulsar directamente el botón
-                      if (inCart) {
+                      if (!canEditReservation || inCart) {
                         handleOpenModal(p);
                       } else {
                         updateQuantity(p, 1);
@@ -154,11 +213,11 @@ function CatalogoDemo({ isAuthenticated }) {
                   >
                     <i
                       className={`fa-solid ${
-                        inCart ? "fa-check" : "fa-cart-plus"
+                        !isAuthenticated ? "fa-circle-info" : inCart ? "fa-check" : "fa-cart-plus"
                       } me-1`}
                     ></i>
-                    {inCart ? `En el carrito (${qty})` : available === 0 ? "Sin disponibilidad" : "Agregar a Reservas"}
-                  </button>}
+                    {actionLabel}
+                  </button>
                 </div>
               </div>
             </div>
@@ -166,7 +225,7 @@ function CatalogoDemo({ isAuthenticated }) {
         })}
       </div>
 
-      {productosFiltrados.length === 0 && (
+      {productosFiltrados.length === 0 && (!usesBackend || (!catalog.loading && !catalog.error)) && (
         <div className="text-center text-muted py-5">
           No hay productos que coincidan con la búsqueda.
         </div>
@@ -213,13 +272,19 @@ function CatalogoDemo({ isAuthenticated }) {
                       <span className="badge bg-primary-subtle text-primary fw-bold mb-2">
                         {selectedProduct.categoria}
                       </span>
-                      <h4 className="fw-bold text-success">
+                      {Number.isFinite(selectedProduct.precio) && <h4 className="fw-bold text-success">
                         {formatCLP(selectedProduct.precio)}
-                      </h4>
+                      </h4>}
                       <p className="text-muted mt-2">{selectedProduct.descripcion}</p>
+                      {Number.isInteger(selectedProduct.capacidad) && (
+                        <p className="text-muted">Capacidad: {selectedProduct.capacidad} personas</p>
+                      )}
                     </div>
 
-                    {isAuthenticated && <div className="my-3">
+                    {usesBackend && isAuthenticated && (
+                      <p className="text-muted">La reserva en línea estará disponible cuando se conecten los horarios y las tarifas.</p>
+                    )}
+                    {canEditReservation && <div className="my-3">
                       <label className="form-label fw-bold small">Cantidad:</label>
                       <div className="d-flex align-items-center gap-2">
                         <button
@@ -247,7 +312,7 @@ function CatalogoDemo({ isAuthenticated }) {
                 </div>
               </div>
               <div className="modal-footer justify-content-between">
-                {isAuthenticated && getItemQuantity(selectedProduct.id) > 0 ? (
+                {canEditReservation && getItemQuantity(selectedProduct.id) > 0 ? (
                   <button
                     type="button"
                     className="btn btn-outline-danger"
@@ -255,18 +320,16 @@ function CatalogoDemo({ isAuthenticated }) {
                   >
                     Quitar de Reservas
                   </button>
-                ) : (
-                  <div></div>
-                )}
+                ) : <div />}
                 <div className="d-flex gap-2">
                   <button
                     type="button"
                     className="btn btn-secondary"
                     onClick={handleCloseModal}
                   >
-                    Cancelar
+                    {canEditReservation ? "Cancelar" : "Cerrar"}
                   </button>
-                  {isAuthenticated && <button
+                  {canEditReservation && <button
                     type="button"
                     className="btn btn-primary fw-bold"
                     onClick={handleSaveModal}
@@ -284,11 +347,4 @@ function CatalogoDemo({ isAuthenticated }) {
       )}
     </div>
   );
-}
-
-export default function Productos() {
-  const { usesBackend, isAuthenticated } = useAuth();
-  return usesBackend
-    ? <CatalogoCanchas isAuthenticated={isAuthenticated} />
-    : <CatalogoDemo isAuthenticated={isAuthenticated} />;
 }
