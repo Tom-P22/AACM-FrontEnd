@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import CartItem from "../components/cart/CartItem";
 import CartSummary from "../components/cart/CartSummary";
 import { useCart } from "../context/CartContext";
@@ -8,7 +8,7 @@ import { useReservations } from "../context/ReservationContext";
 import { availableQuantity, BOOKING_HOURS, localDate } from "../utils/reservations.js";
 import { useNow } from "../hooks/useNow";
 
-export default function Carrito() {
+function LocalCart() {
   const { items, updateQuantity, removeFromCart, clearCart, applyCoupon, subtotal, discount, total,
     discountApplied, coupon, date, time, setSchedule, cartError } = useCart();
   const { isAuthenticated } = useAuth();
@@ -88,4 +88,10 @@ export default function Carrito() {
       </div>
     </div>
   );
+}
+
+export default function Carrito() {
+  const { usesBackend, isAuthenticated } = useAuth();
+  if (usesBackend) return <Navigate to={isAuthenticated ? "/mis-reservas" : "/productos"} replace />;
+  return <LocalCart />;
 }

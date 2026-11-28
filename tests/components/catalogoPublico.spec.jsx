@@ -16,6 +16,8 @@ afterEach(() => {
   window.localStorage.clear();
   auth.usesBackend = true;
   auth.isAuthenticated = false;
+  auth.user = undefined;
+  auth.token = undefined;
   auth.login.mockReset();
 });
 
@@ -28,6 +30,7 @@ function renderCatalog() {
             <Routes>
               <Route path="/productos" element={<Productos />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/mis-reservas" element={<h1>Mis reservas</h1>} />
             </Routes>
           </MemoryRouter>
         </ReservationProvider>
@@ -38,12 +41,16 @@ function renderCatalog() {
 
 it("mantiene el catálogo original y abre un detalle de solo lectura para visitantes", async () => {
   const user = userEvent.setup();
-  const fetchCatalog = vi.fn(async () => Response.json([
-    { idCancha: 7, nombre: "Cancha Central", activo: true, tipoDeCancha: "SINTETICA", recinto: "Gimnasio Municipal" },
-  ]));
+  const fetchCatalog = vi.fn(async (path) => {
+    if (path.includes("/disponibilidad?")) return Response.json(["09:00:00"]);
+    if (path === "/api/v1/reservas") return Response.json({ idReserva: 1 }, { status: 201 });
+    return Response.json([{ idCancha: 7, nombre: "Cancha Central", activo: true, tipoDeCancha: "SINTETICA", recinto: "Gimnasio Municipal" }]);
+  });
   vi.stubGlobal("fetch", fetchCatalog);
   auth.login.mockImplementation(async () => {
     auth.isAuthenticated = true;
+    auth.user = { id: 42, role: "user" };
+    auth.token = "token-de-prueba";
     return { success: true, user: { role: "user" } };
   });
 
@@ -72,7 +79,15 @@ it("mantiene el catálogo original y abre un detalle de solo lectura para visita
   expect(auth.login).toHaveBeenCalledWith("vecino@example.com", "clave de prueba");
   const signedInCourt = (await screen.findByRole("heading", { name: "Cancha Central" })).closest(".card");
   await user.click(within(signedInCourt).getByRole("button", { name: "Reservar" }));
-  expect(screen.getByRole("dialog", { name: "Cancha Central" })).toBeInTheDocument();
+  const booking = screen.getByRole("dialog", { name: "Cancha Central" });
+  await within(booking).findByRole("option", { name: "09:00" });
+  await user.selectOptions(within(booking).getByLabelText("Hora de inicio"), "09:00");
+  await user.click(within(booking).getByRole("button", { name: "Reservar horario" }));
+  expect(await screen.findByRole("heading", { name: "Mis reservas" })).toBeInTheDocument();
+  expect(fetchCatalog).toHaveBeenCalledWith("/api/v1/reservas", expect.objectContaining({
+    method: "POST",
+    headers: expect.objectContaining({ Authorization: "Bearer token-de-prueba" }),
+  }));
 });
 
 it("mantiene los controles originales del carrito para usuarios con sesión en demo", async () => {

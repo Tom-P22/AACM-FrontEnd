@@ -11,6 +11,7 @@ import { useNow } from "../hooks/useNow";
 import QuickCreate from "../components/QuickCreate";
 import { matchesQuery } from "../utils/filters.js";
 import { listActiveCourts } from "../utils/gatewayCanchas.js";
+import GatewayBookingForm from "../components/GatewayBookingForm";
 
 const courtImages = {
   PASTO_NATURAL: "/img/TallerFutbol.jpg",
@@ -20,7 +21,7 @@ const courtImages = {
 };
 
 export default function Productos() {
-  const { usesBackend, isAuthenticated } = useAuth();
+  const { usesBackend, isAuthenticated, user, token } = useAuth();
   const { products: localProducts } = useContent();
   const [catalog, setCatalog] = useState({ courts: [], loading: true, error: "" });
   const [catalogAttempt, setCatalogAttempt] = useState(0);
@@ -46,6 +47,7 @@ export default function Productos() {
   const products = usesBackend ? [
     ...catalog.courts.map((court) => ({
       id: `cancha-${court.idCancha}`,
+      courtId: court.idCancha,
       nombre: court.nombre,
       categoria: "Canchas",
       precio: court.precio,
@@ -140,13 +142,14 @@ export default function Productos() {
       {usesBackend && !isAuthenticated && (
         <p className="small"><Link to="/login" state={{ returnToCatalog: true }}>Inicia sesión para reservar</Link></p>
       )}
-      <div className="card border-0 shadow-sm p-3 mb-4">
+      {!usesBackend && <div className="card border-0 shadow-sm p-3 mb-4">
         <div className="row g-3 align-items-end">
-          <div className="col-md-4"><label htmlFor="catalogo-fecha" className="form-label">Consultar disponibilidad</label><input id="catalogo-fecha" type="date" min={localDate(now)} value={usesBackend ? "" : date} disabled={usesBackend} className="form-control" onChange={(event) => setSchedule(event.target.value, time)} /></div>
-          <div className="col-md-4"><label htmlFor="catalogo-hora" className="form-label">Hora de inicio</label><select id="catalogo-hora" className="form-select" value={usesBackend ? "" : time} disabled={usesBackend} onChange={(event) => setSchedule(date, event.target.value)}><option value="">Selecciona una hora</option>{BOOKING_HOURS.map((hour) => <option key={hour} disabled={!date || new Date(`${date}T${hour}:00`) <= now}>{hour}</option>)}</select></div>
-          <div className="col-md-4"><p className="small text-muted mb-1">{usesBackend ? "La consulta de horarios en línea aún no está habilitada." : date && time ? `Disponibilidad para ${date} a las ${time}.` : "Selecciona fecha y hora para consultar las unidades disponibles."}</p></div>
+          <div className="col-md-4"><label htmlFor="catalogo-fecha" className="form-label">Consultar disponibilidad</label><input id="catalogo-fecha" type="date" min={localDate(now)} value={date} className="form-control" onChange={(event) => setSchedule(event.target.value, time)} /></div>
+          <div className="col-md-4"><label htmlFor="catalogo-hora" className="form-label">Hora de inicio</label><select id="catalogo-hora" className="form-select" value={time} onChange={(event) => setSchedule(date, event.target.value)}><option value="">Selecciona una hora</option>{BOOKING_HOURS.map((hour) => <option key={hour} disabled={!date || new Date(`${date}T${hour}:00`) <= now}>{hour}</option>)}</select></div>
+          <div className="col-md-4"><p className="small text-muted mb-1">{date && time ? `Disponibilidad para ${date} a las ${time}.` : "Selecciona fecha y hora para consultar las unidades disponibles."}</p></div>
         </div>
       </div>
+      }
       {usesBackend && catalog.loading && <p role="status" className="text-muted">Cargando canchas.</p>}
       {usesBackend && catalog.error && (
         <div className="alert alert-warning" role="alert">
@@ -164,7 +167,7 @@ export default function Productos() {
           const available = usesBackend ? null : date && time ? availableQuantity(p, date, time, reservations) : capacity(p);
           let actionLabel = "Mostrar más info";
           if (isAuthenticated) {
-            if (usesBackend) actionLabel = "Reservar";
+            if (usesBackend) actionLabel = p.courtId ? "Reservar" : "Mostrar más info";
             else if (inCart) actionLabel = `En el carrito (${qty})`;
             else actionLabel = available === 0 ? "Sin disponibilidad" : "Agregar a Reservas";
           }
@@ -281,8 +284,8 @@ export default function Productos() {
                       )}
                     </div>
 
-                    {usesBackend && isAuthenticated && (
-                      <p className="text-muted">La reserva en línea estará disponible cuando se conecten los horarios y las tarifas.</p>
+                    {usesBackend && isAuthenticated && selectedProduct.courtId && (
+                      <GatewayBookingForm key={selectedProduct.courtId} courtId={selectedProduct.courtId} userId={user.id} token={token} initialDate={date} initialHour={time} now={now} />
                     )}
                     {canEditReservation && <div className="my-3">
                       <label className="form-label fw-bold small">Cantidad:</label>
