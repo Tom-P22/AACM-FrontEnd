@@ -119,7 +119,10 @@ export default function Carrito() {
     {isWebpayOrder(order) && !message && <p role="status">Verificando el pago con Webpay.</p>}
     {!user && <p className="alert alert-info"><Link to="/login" state={{ returnToCart: true, webpayOrder: order }}>Inicia sesión</Link> para continuar.</p>}
     {missingBlocks && <p className="alert alert-warning">Vuelve al catálogo y selecciona el bloque de los artículos que todavía no tienen horario.</p>}
-    {unavailable && <p className="alert alert-warning">Para pagar todo junto, elige implementos registrados en el inventario municipal.</p>}
+    {unavailable && <p className="alert alert-warning">
+      {equipment.filter((item) => !item.equipmentId).map((item) => item.nombre).join(", ")} todavía no figura en el inventario municipal.
+      {user?.role === "admin" && <> Puedes registrarlo desde <Link to="/admin">el panel de administración</Link>.</>}
+    </p>}
     {usesBackend && cart.items.length > 0 && !courtItems.length && <p className="small text-muted">Los implementos se registran en este navegador.</p>}
     <div className="row g-4">
       <div className="col-lg-8">

@@ -12,7 +12,7 @@ const courtImages = {
   PARQUET: "/img/Basketball.jpg",
 };
 
-function equipmentProduct(item, localProducts) {
+export function equipmentProduct(item, localProducts) {
   const name = item.nombre.toLowerCase();
   const reference = localProducts.find((product) => product.nombre.toLowerCase() === name);
   const clothing = /peto|camiseta|indumentaria/.test(name);
@@ -20,11 +20,13 @@ function equipmentProduct(item, localProducts) {
     id: `implemento-${item.id}`,
     equipmentId: item.id,
     nombre: item.nombre,
-    categoria: reference?.categoria ?? (clothing ? "Indumentaria" : "Implementos"),
+    categoria: item.categoria ?? reference?.categoria ?? (clothing ? "Indumentaria" : "Implementos"),
     precio: Number.isFinite(item.precio) ? Math.round(item.precio) : null,
-    imagen: reference?.imagen ?? (clothing ? "/img/PetosDeportivos.jpg" : /tenis|raqueta/.test(name) ? "/img/RaquetasPelotasTenis.jpg" : "/img/BalonFutbolN5.jpg"),
-    descripcion: item.idRecinto ? `Recinto municipal N.º ${item.idRecinto}` : "",
+    imagen: item.imagen ?? reference?.imagen ?? (clothing ? "/img/PetosDeportivos.jpg" : /tenis|raqueta/.test(name) ? "/img/RaquetasPelotasTenis.jpg" : "/img/BalonFutbolN5.jpg"),
+    descripcion: item.descripcion ?? (item.idRecinto ? "Recinto municipal N.º " + item.idRecinto : ""),
     stock: item.stockDisponible,
+    idRecinto: item.idRecinto,
+    active: item.activo !== false,
   };
 }
 
@@ -75,6 +77,7 @@ export function useGatewayCatalog(usesBackend, localProducts) {
       ["nombre", "categoria", "precio", "descripcion", "imagen"].some((key) => initial[key] !== product[key]);
   });
   const sameName = (left, right) => left.nombre.toLowerCase() === right.nombre.toLowerCase();
+  const equipmentProducts = equipment.items.map((item) => equipmentProduct(item, localProducts));
   const products = usesBackend ? [
     ...catalog.courts.map((court) => ({
       id: `cancha-${court.idCancha}`,
@@ -87,11 +90,11 @@ export function useGatewayCatalog(usesBackend, localProducts) {
       capacidad: court.capacidad,
       tipoDeCancha: court.tipoDeCancha,
     })),
-    ...equipment.items.map((item) => equipmentProduct(item, localProducts)),
-    ...managed.filter((product) => !catalog.courts.some((court) => sameName(court, product)) &&
+    ...equipmentProducts,
+    ...managed.filter((product) => !product.equipmentId && !catalog.courts.some((court) => sameName(court, product)) &&
       !equipment.items.some((item) => sameName(item, product))),
     ...((equipment.loading || equipment.error) ? localProducts.filter((product) =>
-      product.categoria !== "Canchas" && !managed.includes(product)) : []),
+      product.categoria !== "Canchas" && !product.equipmentId && !managed.includes(product)) : []),
   ] : localProducts;
   const refreshCatalog = () => {
     setCatalog({ courts: [], loading: true, error: "" });
@@ -99,7 +102,16 @@ export function useGatewayCatalog(usesBackend, localProducts) {
   };
   const cartProducts = usesBackend ? [
     ...products.filter((item) => Number.isFinite(item.precio)),
-    ...localProducts.filter((item) => !products.some((product) => product.id === item.id)),
+    ...localProducts.filter((item) => !products.some((product) => product.id === item.id)).map((item) => {
+      if (item.equipmentId) {
+        const product = equipmentProducts.find((entry) => entry.equipmentId === item.equipmentId);
+        if (product) return { ...product, id: item.id };
+        return equipment.loading || equipment.error ? { ...item, equipmentId: undefined } : { ...item, active: false };
+      }
+      if (item.categoria === "Canchas") return item;
+      const matches = equipmentProducts.filter((product) => sameName(product, item) && product.categoria === item.categoria);
+      return matches.length === 1 ? { ...matches[0], id: item.id } : item;
+    }),
   ] : products;
   return { catalogProducts: products, cartProducts, catalog, equipment, refreshCatalog };
 }

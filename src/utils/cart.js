@@ -96,7 +96,9 @@ export function createCartStore(storage, getProducts = () => INITIAL_PRODUCTS, {
       const product = catalogProduct(id, getProducts());
       const item = { id, quantity: product.courtId ? hours.length : quantity, date, hours: [...hours].sort() };
       normalizeItems([item], getProducts());
-      return save({ ...prev, items: [...prev.items.filter((entry) => entry.id !== id), item] });
+      const otherItems = prev.items.filter((entry) => entry.id !== id &&
+          (!product.equipmentId || !getProducts().some((other) => other.id === entry.id && other.equipmentId === product.equipmentId)));
+        return save({ ...prev, items: [...otherItems, item] });
     },
     add(id) {
       const prev = load();

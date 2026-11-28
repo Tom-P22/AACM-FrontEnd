@@ -34,6 +34,7 @@ export function ContentProvider({ children }) {
     products: state.products, news: state.news, store,
     ...gatewayCatalog,
     saveProduct: (data) => execute(() => store.saveProduct(user, data)),
+    linkEquipment: (id, equipmentId) => execute(() => store.linkEquipment(user, id, equipmentId)),
     saveNews: (data) => execute(() => store.saveNews(user, data)),
     toggleProduct: (id) => execute(() => store.toggleProduct(user, id)),
     toggleNews: (id) => execute(() => store.toggleNews(user, id)),

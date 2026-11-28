@@ -4,23 +4,46 @@ import { IMAGE_OPTIONS, NEWS_CATEGORIES } from "../../data/news.js";
 import { PRODUCT_CATEGORIES } from "../../utils/content.js";
 import { localDate } from "../../utils/reservations.js";
 import ImageUpload from "../ImageUpload";
+import { useAuth } from "../../context/AuthContext";
+import { saveManagedEquipment } from "../../utils/gatewayInventario";
 
 export default function ContentEditor({ type, initialRecord, onClose, onSaved }) {
   const content = useContent();
   const isProduct = type === "products";
+  const { token, usesBackend, user } = useAuth();
   const [form, setForm] = useState(() => initialRecord || (isProduct
     ? { nombre: "", categoria: "Implementos", precio: "", stock: 10, descripcion: "", imagen: IMAGE_OPTIONS[0][0] }
     : { titulo: "", categoria: "Comunidad", texto: "", imagen: "/img/ConcursoTenis.jpg", fecha: localDate() }));
   const [message, setMessage] = useState(null);
   const [readingImage, setReadingImage] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const inventory = isProduct && usesBackend && user?.role === "admin" && form.categoria !== "Canchas";
   const change = (event) => {
     const { name, value } = event.target;
     setForm((prev) => ({ ...prev, [name]: value, ...(name === "categoria" && isProduct && !prev.id ? { stock: value === "Canchas" ? 1 : 10 } : {}) }));
     setMessage(null);
   };
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
-    if (readingImage) return;
+    if (readingImage || saving) return;
+    if (inventory) {
+      setSaving(true);
+      try {
+        const saved = await saveManagedEquipment(token, form.equipmentId, {
+          nombre: form.nombre.trim(), categoria: form.categoria, precio: Number(form.precio),
+          stock: Number(form.stock), descripcion: form.descripcion.trim(), imagen: form.imagen,
+          idRecinto: Number(form.idRecinto),
+        });
+        if (Number.isInteger(form.id) && !form.equipmentId) {
+          const linked = content.linkEquipment(form.id, saved.id);
+          if (!linked.success) throw new Error(linked.message);
+        }
+        content.refreshCatalog();
+        onSaved();
+      } catch (error) { setMessage(error.message); }
+      finally { setSaving(false); }
+      return;
+    }
     const result = isProduct ? content.saveProduct({ ...form, precio: Number(form.precio), stock: Number(form.stock) }) : content.saveNews(form);
     if (result.success) onSaved();
     else setMessage(result.message);
@@ -44,6 +67,14 @@ export default function ContentEditor({ type, initialRecord, onClose, onSaved })
             value={isProduct ? form.precio : (form.id ? form.fecha : localDate())} onChange={change} readOnly={!isProduct} required />
         </div>
         {isProduct && <div className="col-md-4"><label htmlFor="contenido-stock" className="form-label">Stock por horario *</label><input id="contenido-stock" name="stock" type="number" min="1" max={form.categoria === "Canchas" ? 1 : 999} step="1" className="form-control" value={form.stock} onChange={change} required /></div>}
+        {inventory && <div className="col-md-4"><label htmlFor="contenido-recinto" className="form-label">Cancha o recinto *</label>
+          <select id="contenido-recinto" className="form-select" name="idRecinto" value={form.idRecinto || ""} onChange={change} required>
+            <option value="">Selecciona un recinto</option>
+            {form.idRecinto && !content.catalog.courts.some((court) => court.idCancha === Number(form.idRecinto)) &&
+              <option value={form.idRecinto}>Recinto {form.idRecinto}</option>}
+            {content.catalog.courts.map((court) => <option key={court.idCancha} value={court.idCancha}>{court.nombre}</option>)}
+          </select>
+        </div>}
         <div className={isProduct ? "col-md-4" : "col-md-8"}><label htmlFor="contenido-imagen" className="form-label">Imagen *</label>
           <select id="contenido-imagen" name="imagen" className="form-select" value={form.imagen} onChange={change}>
             {!IMAGE_OPTIONS.some(([path]) => path === form.imagen) && <option value={form.imagen}>Foto subida</option>}
@@ -57,7 +88,7 @@ export default function ContentEditor({ type, initialRecord, onClose, onSaved })
         </div>
         <div className="col-md-3 d-flex align-items-end"><img src={form.imagen} alt="Vista previa de la imagen seleccionada" className="content-image-preview rounded" /></div>
       </div>
-      <div className="d-flex gap-2 mt-4"><button className="btn btn-primary" type="submit" disabled={readingImage}>Guardar cambios</button><button className="btn btn-outline-secondary" type="button" onClick={onClose} disabled={readingImage}>Cancelar edición</button></div>
+      <div className="d-flex gap-2 mt-4"><button className="btn btn-primary" type="submit" disabled={readingImage || saving}>{saving ? "Guardando…" : inventory && !form.equipmentId ? "Publicar en inventario" : "Guardar cambios"}</button><button className="btn btn-outline-secondary" type="button" onClick={onClose} disabled={readingImage || saving}>Cancelar edición</button></div>
     </form>
   </>;
 }
