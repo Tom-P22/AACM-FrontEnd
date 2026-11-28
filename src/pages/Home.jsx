@@ -2,11 +2,12 @@ import { Link } from "react-router-dom";
 import { useContent } from "../context/ContentContext";
 import BlogCard from "../components/blogs/BlogCard";
 import { formatCLP } from "../utils/format";
+import { publishedNews } from "../utils/content";
 
 export default function Home() {
   const { products, news } = useContent();
   const destacados = products.filter((product) => product.active !== false).slice(0, 3);
-  const ultimasNoticias = news.filter((item) => item.active !== false).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id).slice(0, 3);
+  const ultimasNoticias = publishedNews(news).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id).slice(0, 3);
   return <>
     <section className="hero-banner bg-primary text-white text-center py-5">
       <div className="container py-4 my-3">

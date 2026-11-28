@@ -1,10 +1,9 @@
-import GatewayContactForm from "../components/GatewayContactForm";
 import { useAuth } from "../context/AuthContext";
 import { useState } from "react";
 import { useReservations } from "../context/ReservationContext";
 import ImageUpload from "../components/ImageUpload";
 
-function LocalContact() {
+function ContactForm({ user }) {
   const [form, setForm] = useState({
     nombre: "",
     correo: "",
@@ -23,7 +22,9 @@ function LocalContact() {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (readingImage) return;
-    const response = saveMessage(form);
+    const response = saveMessage(user ? {
+      ...form, nombre: [user.nombre, user.apellidos].filter(Boolean).join(" "), correo: user.correo,
+    } : form);
     setResult(response);
     if (response.success) setForm({ nombre: "", correo: "", comentario: "", attachment: "" });
   };
@@ -43,7 +44,7 @@ function LocalContact() {
         )}
 
         <form onSubmit={handleSubmit}>
-          <div className="mb-3">
+          {!user && <><div className="mb-3">
             <label htmlFor="contacto-nombre" className="form-label fw-semibold">Nombre Completo *</label>
             <input
               type="text"
@@ -75,7 +76,7 @@ function LocalContact() {
               onChange={handleChange}
               required
             />
-          </div>
+          </div></>}
 
           <div className="mb-3">
             <label htmlFor="contacto-comentario" className="form-label fw-semibold">
@@ -105,6 +106,6 @@ function LocalContact() {
 }
 
 export default function Contacto() {
-  const { usesBackend, user, token } = useAuth();
-  return usesBackend ? <GatewayContactForm key={user?.id} user={user} token={token} /> : <LocalContact />;
+  const { user } = useAuth();
+  return <ContactForm key={user?.id} user={user} />;
 }

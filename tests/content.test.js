@@ -16,6 +16,11 @@ test("contenido inicial contiene el catálogo y las noticias existentes", () => 
   assert.equal(state.products.length, 6);
   assert.equal(state.news.length, 3);
 });
+test("solo guarda noticias con fecha de publicación hasta hoy", () => {
+  const store = createContentStore(memoryStorage(), { now: () => new Date(2026, 9, 24, 12) });
+  assert.throws(() => store.saveNews(editor, { ...news, fecha: "2026-10-25" }), /posterior a hoy/);
+  assert.equal(store.saveNews(editor, news).news.at(-1).fecha, "2026-10-24");
+});
 test("administrador agrega producto persistente y con ID único", () => {
   const storage = memoryStorage();
   const store = createContentStore(storage);
