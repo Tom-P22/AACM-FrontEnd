@@ -11,7 +11,6 @@ export default function MessagesPanel() {
   const visible = filterMessages(messages, { query, status });
   const update = (id, next) => { const result = updateMessageStatus(id, next); setNotice({ success: result.success, text: result.success ? "Estado de consulta actualizado." : result.message }); };
   return <>
-    <h2 className="h4 fw-bold mb-4">Consultas recibidas</h2>
     <div className="row g-3 mb-4"><div className="col-md-8"><label htmlFor="consulta-buscar" className="form-label">Buscar por vecino, correo o contenido</label><input id="consulta-buscar" className="form-control" type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
       <div className="col-md-4"><label htmlFor="consulta-filtrar" className="form-label">Estado</label><select id="consulta-filtrar" className="form-select" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Todos los estados</option>{Object.entries(MESSAGE_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div></div>
     {notice && <p className={`alert ${notice.success ? "alert-success" : "alert-danger"}`} role="alert">{notice.text}</p>}

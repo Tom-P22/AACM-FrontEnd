@@ -124,3 +124,13 @@ export function createGatewayAuth(storage, request = fetch) {
     },
   };
 }
+
+export async function listGatewayUsers(token, signal) {
+  const response = await fetch("/api/v1/usuarios", { headers: { Authorization: "Bearer " + token }, signal });
+  if (!response.ok) throw new Error("No se pudieron cargar los usuarios registrados.");
+  const accounts = await response.json();
+  return accounts.map((account) => ({
+    id: account.id, nombre: account.nombre, correo: account.email, run: account.rut,
+    comuna: account.comuna, role: account.rolUsuario === "ADMIN" ? "admin" : "user",
+  }));
+}

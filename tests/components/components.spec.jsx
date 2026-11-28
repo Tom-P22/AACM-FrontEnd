@@ -11,6 +11,7 @@ import ContentEditor from "../../src/components/admin/ContentEditor.jsx";
 import Contacto from "../../src/pages/Contacto.jsx";
 import Perfil from "../../src/pages/Perfil.jsx";
 import Blogs from "../../src/pages/Blogs.jsx";
+import { RequestList } from "../../src/pages/Solicitudes.jsx";
 import { hasPermission } from "../../src/utils/permissions.js";
 
 // Los componentes y sus estados son reales; los contextos aíslan la persistencia.
@@ -165,4 +166,47 @@ describe("DSY1104 — diez pruebas unitarias de componentes React con Vitest", (
     expect(cancel).toHaveBeenCalledExactlyOnceWith("reserva-001");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+});
+
+it("publica la cancha real y recarga el catálogo de recintos", async () => {
+  const operator = userEvent.setup();
+  const refreshCatalog = vi.fn();
+  const onSaved = vi.fn();
+  mocks.auth = { user: { role: "admin" }, usesBackend: true, token: "demo" };
+  mocks.content = { refreshCatalog, catalog: { courts: [] } };
+  const request = vi.fn(async (url) => url.endsWith("/recintos")
+    ? Response.json([{ id: 3, nombre: "Estadio municipal" }])
+    : Response.json({ idCancha: 41 }, { status: 201 }));
+  vi.stubGlobal("fetch", request);
+  try {
+    renderPage(<ContentEditor type="products" onClose={() => {}} onSaved={onSaved} />);
+    await operator.selectOptions(screen.getByLabelText(/Categoría/), "Canchas");
+    await operator.type(screen.getByLabelText(/Nombre/), "Nueva cancha");
+    await operator.type(screen.getByLabelText(/Capacidad/), "12");
+    await operator.type(screen.getByLabelText(/Dirección/), "Calle municipal 90");
+    await screen.findByRole("option", { name: "Estadio municipal" });
+    await operator.selectOptions(screen.getByLabelText(/Recinto municipal/), "3");
+    await operator.click(screen.getByRole("button", { name: "Publicar cancha" }));
+    expect(onSaved).toHaveBeenCalledOnce();
+    expect(refreshCatalog).toHaveBeenCalledOnce();
+    expect(request.mock.calls[1][0]).toBe("/api/v1/canchas");
+    expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({ recintoId: 3, capacidad: 12, nombre: "Nueva cancha" });
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("filtra las solicitudes municipales por estado y contenido", async () => {
+  const operator = userEvent.setup();
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json([
+    { id: 1, tipo: "CONTACTO", estado: "PENDIENTE", nombre: "Vecino Nuevo", mensaje: "Arriendo" },
+    { id: 2, tipo: "CONTACTO", estado: "RESPONDIDA", nombre: "Vecino Anterior", cerrada: "2026-11-28", mensaje: "Horario" },
+  ])));
+  try {
+    renderPage(<RequestList admin token="demo" />);
+    await screen.findByRole("button", { name: /Vecino Nuevo/ });
+    await operator.selectOptions(screen.getByLabelText("Estado"), "CERRADA");
+    expect(screen.queryByRole("button", { name: /Vecino Nuevo/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Vecino Anterior/ })).toBeInTheDocument();
+    await operator.type(screen.getByRole("searchbox"), "arriendo");
+    expect(screen.getByText("No hay solicitudes que coincidan con los filtros.")).toBeInTheDocument();
+  } finally { vi.unstubAllGlobals(); }
 });

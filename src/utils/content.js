@@ -96,10 +96,10 @@ export function createContentStore(storage, { now = () => new Date() } = {}) {
     load,
     saveProduct: (user, data) => save(user, "products", data, checkProduct, "products:write"),
     saveNews: (user, data) => save(user, "news", data, checkNews, "news:write"),
-    linkEquipment(user, id, equipmentId) {
+    linkProduct(user, id, association) {
       authorize(user, "products:write");
       const state = load();
-      const products = state.products.map((item) => item.id === id ? { ...item, equipmentId } : item);
+      const products = state.products.map((item) => item.id === id ? { ...item, ...association } : item);
       const next = { ...state, products };
       writeJson(storage, CONTENT_KEY, next);
       return next;

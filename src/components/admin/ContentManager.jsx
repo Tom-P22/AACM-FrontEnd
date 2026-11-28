@@ -6,7 +6,8 @@ import { matchesQuery } from "../../utils/filters.js";
 import ConfirmDialog from "../ConfirmDialog";
 import { useAuth } from "../../context/AuthContext";
 import { listManagedEquipment, publishEquipment } from "../../utils/gatewayInventario";
-import { equipmentProduct } from "../../hooks/useGatewayCatalog";
+import { listManagedCourts, publishCourt } from "../../utils/gatewayCanchas";
+import { courtProduct, equipmentProduct } from "../../hooks/useGatewayCatalog";
 
 export default function ContentManager({ type }) {
   const content = useContent();
@@ -15,6 +16,8 @@ export default function ContentManager({ type }) {
   const { token, usesBackend, user } = useAuth();
   const managedInventory = isProduct && usesBackend && user?.role === "admin";
   const [municipal, setMunicipal] = useState([]);
+  const [courts, setCourts] = useState([]);
+  const [courtError, setCourtError] = useState("");
   const [revision, setRevision] = useState(0);
   const [inventoryError, setInventoryError] = useState("");
   useEffect(() => {
@@ -24,9 +27,18 @@ export default function ContentManager({ type }) {
       .catch((error) => { if (active) setInventoryError(error.message); });
     return () => { active = false; };
   }, [managedInventory, revision, token]);
+  useEffect(() => {
+    if (!managedInventory) return;
+    let active = true;
+    listManagedCourts(token).then((items) => { if (active) { setCourts(items); setCourtError(""); } })
+      .catch((error) => { if (active) setCourtError(error.message); });
+    return () => { active = false; };
+  }, [managedInventory, revision, token]);
   const records = !isProduct ? content.news : [
-    ...content.products.filter((product) => (!managedInventory || !product.equipmentId) && !municipal.some((item) => item.categoria === product.categoria &&
+    ...content.products.filter((product) => (!managedInventory || (!product.equipmentId && !product.courtId)) &&
+      !courts.some((item) => product.categoria === "Canchas" && item.nombre.toLowerCase() === product.nombre.toLowerCase()) && !municipal.some((item) => item.categoria === product.categoria &&
       item.nombre.toLowerCase() === product.nombre.toLowerCase())),
+    ...courts.map((court) => courtProduct(court, content.webpayAmount, content.products)),
     ...municipal.map((item) => ({ ...equipmentProduct(item, content.products), stock: item.stockTotal ?? item.stockDisponible })),
   ];
   const [form, setForm] = useState(null);
@@ -35,9 +47,10 @@ export default function ContentManager({ type }) {
   const [pending, setPending] = useState(null);
   const visible = records.filter((record) => (!status || (status === "published" ? record.active !== false : record.active === false)) && matchesQuery(query, [record.nombre, record.titulo, record.categoria]));
   const toggle = async (record) => {
-    if (managedInventory && record.equipmentId) {
+    if (managedInventory && (record.equipmentId || record.courtId)) {
       try {
-        await publishEquipment(token, record.equipmentId, record.active === false);
+        if (record.courtId) await publishCourt(token, record.courtId, record.active === false);
+        else await publishEquipment(token, record.equipmentId, record.active === false);
         setRevision((n) => n + 1); content.refreshCatalog();
         setMessage({ success: true, text: "Estado actualizado." });
       } catch (error) { setMessage({ success: false, text: error.message }); }
@@ -53,6 +66,7 @@ export default function ContentManager({ type }) {
       <div><h2 className="h4 fw-bold mb-1">{title}</h2><p className="text-muted mb-0">Agrega, edita y organiza el contenido del sitio.</p></div>
       <button className="btn btn-primary fw-semibold" onClick={() => { setForm({}); setMessage(null); }}><i className="fa-solid fa-plus me-2"></i>{isProduct ? "Agregar producto" : "Publicar noticia"}</button>
     </div>
+    {courtError && <p className="alert alert-warning" role="alert">{courtError}</p>}
     {inventoryError && <p className="alert alert-warning" role="alert">{inventoryError}</p>}
     {message && <p className={`alert ${message.success ? "alert-success" : "alert-danger"}`} role="alert">{message.text}</p>}
     {form && <ContentEditor key={form.id || "new"} type={type} initialRecord={form.id ? form : null} onClose={() => setForm(null)} onSaved={() => { setForm(null); setRevision((n) => n + 1); setMessage({ success: true, text: "Cambios guardados correctamente." }); }} />}
@@ -63,9 +77,9 @@ export default function ContentManager({ type }) {
         <thead className="table-light"><tr><th scope="col">{isProduct ? "Producto" : "Noticia"}</th><th scope="col">Categoría</th><th scope="col">{isProduct ? "Precio" : "Fecha"}</th>{isProduct && <th scope="col">Stock</th>}<th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
         <tbody>{visible.map((record) => <tr key={record.id}>
           <td><div className="d-flex align-items-center gap-3"><img src={record.imagen} alt="" className="admin-thumbnail rounded" /><span className="fw-semibold">{isProduct ? record.nombre : record.titulo}</span></div></td>
-          <td>{record.categoria}</td><td className="text-nowrap">{isProduct ? formatCLP(record.precio) : record.fecha}</td>
+          <td>{record.categoria}</td><td className="text-nowrap">{isProduct ? (Number.isFinite(record.precio) ? formatCLP(record.precio) : "—") : record.fecha}</td>
           {isProduct && <td>{record.stock}</td>}
-          <td><span className={`badge ${record.active === false ? "bg-secondary-subtle text-secondary" : "bg-success-subtle text-success"}`}>{record.active === false ? "Archivado" : "Publicado"}</span></td>
+          <td><span className={`badge ${record.active === false ? "bg-secondary-subtle text-secondary" : "bg-success-subtle text-success"}`}>{record.active === false ? "Archivado" : managedInventory && record.categoria === "Canchas" && !record.courtId ? "Local" : "Publicado"}</span></td>
           <td><div className="d-flex gap-2"><button className="btn btn-sm btn-outline-primary" onClick={() => { setForm({ ...record }); setMessage(null); }}>Editar</button>
             <button className="btn btn-sm btn-outline-secondary" onClick={() => record.active === false ? toggle(record) : setPending(record)}>{record.active === false ? "Restaurar" : "Archivar"}</button></div></td>
         </tr>)}</tbody>

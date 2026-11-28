@@ -4,6 +4,7 @@ import Dialog from "../components/Dialog";
 import ImageUpload from "../components/ImageUpload";
 import { useAuth } from "../context/AuthContext";
 import { useNow } from "../hooks/useNow";
+import { matchesQuery } from "../utils/filters.js";
 import { benefitTypes, estados, solicitar, tipos } from "../utils/gatewaySolicitudes";
 
 function NewRequest({ token, user, benefit, onCreated, onClose }) {
@@ -175,6 +176,9 @@ export function RequestList({ token, admin = false, created }) {
   const [items, setItems] = useState(null);
   const [selection, setSelection] = useState(null);
   const [record, setRecord] = useState(null);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const prefix = admin ? "/admin/" : "/";
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -185,20 +189,38 @@ export function RequestList({ token, admin = false, created }) {
   useEffect(() => {
     if (selection === null) return;
     let active = true;
-    solicitar(token, "/" + selection).then((detail) => { if (active) setRecord({ id: selection, detail }); })
+    solicitar(token, prefix + selection).then((detail) => { if (active) setRecord({ id: selection, detail }); })
       .catch((failure) => { if (active) setRecord({ id: selection, error: failure.message }); });
     return () => { active = false; };
-  }, [selection, token]);
+  }, [prefix, selection, token]);
   const selected = record?.id === selection ? record : null;
+  const statusOptions = { ...estados, PENDIENTE: "Recibidas", CERRADA: "Cerradas" };
+  const visible = items?.filter((item) => !admin || (
+    (!status || (item.cerrada ? "CERRADA" : item.estado) === status) &&
+    matchesQuery(query, [item.id, tipos[item.tipo], item.nombre, item.correo, item.mensaje])
+  ));
 
   const sync = (updated) => setItems((previous) => previous?.map((item) => item.id === updated.id ? { ...item, ...updated } : item));
 
   return <>
     {error && <p className="alert alert-danger" role="alert">{error}</p>}
     {!items && !error && <p role="status">Cargando solicitudes.</p>}
-    {items?.length === 0 && <p className="text-muted">Todavía no hay solicitudes.</p>}
+    {items?.length === 0 && !admin && <p className="text-muted">Todavía no hay solicitudes.</p>}
+    {admin && <div className="row g-3 mb-3">
+      <div className="col-md-8"><label htmlFor="solicitudes-buscar" className="form-label">Buscar por vecino, correo o contenido</label>
+        <input id="solicitudes-buscar" className="form-control" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      </div>
+      <div className="col-md-4"><label htmlFor="solicitudes-estado" className="form-label">Estado</label>
+        <select id="solicitudes-estado" className="form-select" value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="">Todos los estados</option>
+          {Object.entries(statusOptions).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </div>
+      {visible && <p className="small text-muted mb-0">{visible.length} solicitudes</p>}
+      {visible?.length === 0 && <p className="text-muted">No hay solicitudes que coincidan con los filtros.</p>}
+    </div>}
     <div className="list-group">
-      {items?.map((item) => <button type="button" className="list-group-item list-group-item-action d-flex align-items-center gap-2 flex-wrap justify-content-between py-2"
+      {visible?.map((item) => <button type="button" className="list-group-item list-group-item-action d-flex align-items-center gap-2 flex-wrap justify-content-between py-2"
         key={item.id} onClick={() => { setRecord(null); setSelection(item.id); }}>
         <span className="text-break">{tipos[item.tipo]} #{item.id}{admin ? " · " + item.nombre : ""}</span>
         <span className="badge text-bg-light">{item.cerrada ? "Cerrada" : estados[item.estado]}</span>
@@ -210,19 +232,19 @@ export function RequestList({ token, admin = false, created }) {
       {selected?.error && <p className="alert alert-danger" role="alert">{selected.error}</p>}
       {selected?.detail && <TicketConversation key={selection} detail={selected.detail} admin={admin}
         onUpdate={async (path, method, body) => {
-          const detail = await solicitar(token, "/" + selection + path, method, body);
+          const detail = await solicitar(token, prefix + selection + path, method, body);
           sync({ id: detail.id, estado: detail.estado, cerrada: detail.cerrada });
           setRecord((current) => current?.id === selection ? { id: selection, detail } : current);
         }}
         onRefresh={async () => {
-          const detail = await solicitar(token, "/" + selection);
+          const detail = await solicitar(token, prefix + selection);
           sync({ id: detail.id, estado: detail.estado, cerrada: detail.cerrada });
           setRecord((current) => current?.id === selection ? { id: selection, detail } : current);
         }}
         onRevision={async (body) => {
           const updated = await solicitar(token, "/admin/" + selection, "PUT", body);
           sync(updated);
-          const detail = await solicitar(token, "/" + selection);
+          const detail = await solicitar(token, prefix + selection);
           setRecord((current) => current?.id === selection ? { id: selection, detail } : current);
         }} />}
     </Dialog>}
