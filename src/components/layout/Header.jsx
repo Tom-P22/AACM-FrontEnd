@@ -67,7 +67,7 @@ function Header() {
           </ul>
 
           <div className="d-flex align-items-center gap-3">
-            <Link
+            {user?.role !== "encargado" && <Link
               to="/carrito"
               className="btn btn-light rounded-pill position-relative fw-semibold px-3"
             >
@@ -77,7 +77,7 @@ function Header() {
                   {count}
                 </span>
               )}
-            </Link>
+            </Link>}
 
             {isAuthenticated && user ? (
               <div className="dropdown">
@@ -86,9 +86,11 @@ function Header() {
                   <span>{user.nombre || "Mi cuenta"}</span>
                 </button>
                 <ul className="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="account-menu">
+                  {user?.role !== "encargado" && <>
                   <li><Link to="/perfil" className="dropdown-item">Mi perfil</Link></li>
                   <li><Link to="/mis-reservas" className="dropdown-item">Mis reservas</Link></li>
                    <li><Link to="/solicitudes" className="dropdown-item">Mis solicitudes</Link></li>
+                  </>}
                   {canAccessAdmin && <li><Link to="/admin" className="dropdown-item">Administración</Link></li>}
                   <li><hr className="dropdown-divider" /></li>
                   <li><button className="dropdown-item text-danger" onClick={logout}>Cerrar sesión</button></li>

@@ -14,7 +14,7 @@ import GatewayBookingForm from "../components/GatewayBookingForm";
 import { listAvailableHours } from "../utils/gatewayReservas";
 
 export default function Productos() {
-  const { usesBackend, isAuthenticated, token } = useAuth();
+  const { usesBackend, isAuthenticated, token, user } = useAuth();
   const { catalogProducts: products, catalog, equipment, refreshCatalog } = useContent();
   const [filtro, setFiltro] = useState("ALL");
   const [query, setQuery] = useState("");
@@ -37,7 +37,7 @@ export default function Productos() {
     return () => controller.abort();
   }, [courtIds, date, time, token]);
 
-  const canEditReservation = isAuthenticated;
+  const canEditReservation = isAuthenticated && user?.role !== "encargado";
   
   // Estado para controlar el modal y el producto seleccionado
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -135,7 +135,7 @@ export default function Productos() {
             ? (availability?.date === date && availability.time === time ? availability.courts[p.courtId] ?? null : null)
             : date && time ? availableQuantity(p, date, time, reservations) : capacity(p);
           let actionLabel = "Mostrar más info";
-          if (isAuthenticated) {
+          if (canEditReservation) {
             if (inCart) actionLabel = `En el carrito (${qty})`;
             else actionLabel = available === 0 ? "Sin disponibilidad" : p.courtId ? "Reservar" : "Agregar a Reservas";
           }
@@ -181,7 +181,7 @@ export default function Productos() {
                   >
                     <i
                       className={`fa-solid ${
-                        !isAuthenticated ? "fa-circle-info" : inCart ? "fa-check" : "fa-cart-plus"
+                        !canEditReservation ? "fa-circle-info" : inCart ? "fa-check" : "fa-cart-plus"
                       } me-1`}
                     ></i>
                     {actionLabel}
@@ -249,7 +249,7 @@ export default function Productos() {
                       )}
                     </div>
 
-                    {isAuthenticated && <GatewayBookingForm key={selectedProduct.id} product={selectedProduct} token={token}
+                    {canEditReservation && <GatewayBookingForm key={selectedProduct.id} product={selectedProduct} token={token}
                       selected={items.find((item) => item.id === selectedProduct.id)} now={now} reservations={reservations}
                       onAdd={(day, blocks, quantity) => {
                         const result = setBlocks(selectedProduct, day, blocks, quantity);

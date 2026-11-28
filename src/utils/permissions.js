@@ -1,5 +1,6 @@
 const permissions = {
-  admin: ["admin:access", "products:write", "news:write", "users:read", "reservations:manage", "messages:read", "messages:manage"],
+  admin: ["admin:access", "products:read", "products:write", "news:write", "users:read", "reservations:read", "reservations:manage", "messages:read", "messages:manage"],
+  encargado: ["admin:access", "products:read", "reservations:read"],
   editor: ["admin:access", "news:write"],
   user: [],
 };
@@ -9,6 +10,6 @@ export function hasPermission(user, permission) {
 }
 
 export function roleLabel(role) {
-  const labels = { admin: "Administrador", editor: "Editor de noticias", user: "Usuario" };
+  const labels = { admin: "Administrador", encargado: "Encargado de recinto", editor: "Editor de noticias", user: "Usuario" };
   return typeof role === "string" && Object.hasOwn(labels, role) ? labels[role] : "Usuario";
 }

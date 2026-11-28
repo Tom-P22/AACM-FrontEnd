@@ -17,7 +17,9 @@ import ManageBenefit from "../components/admin/ManageBenefit";
 import MessagesPanel from "../components/admin/MessagesPanel";
 import { matchesQuery } from "../utils/filters.js";
 import { RequestList } from "./Solicitudes";
-import { listGatewayUsers } from "../utils/gatewayAuth";
+import MunicipalBookings from "../components/admin/MunicipalBookings";
+import { countConfirmedBookings } from "../utils/gatewayReservas";
+import { changeGatewayRole, listGatewayUsers } from "../utils/gatewayAuth";
 
 export default function Admin() {
   const { users, user, token, usesBackend, isAuthenticated, canAccessAdmin, can } = useAuth();
@@ -26,6 +28,8 @@ export default function Admin() {
   const [tab, setTab] = useState("dashboard");
   const [notice, setNotice] = useState(null);
   const [userQuery, setUserQuery] = useState("");
+  const [confirmed, setConfirmed] = useState(null);
+  const [changingRole, setChangingRole] = useState(null);
   const [benefitAccount, setBenefitAccount] = useState(null);
   const canManageBenefits = usesBackend && user?.role === "admin";
   const [directory, setDirectory] = useState(null);
@@ -41,6 +45,14 @@ export default function Admin() {
       .catch((error) => { if (!controller.signal.aborted) setDirectoryError(error.message); });
     return () => controller.abort();
   }, [canLoadDirectory, directoryRetry, token]);
+  useEffect(() => {
+    if (!usesBackend || !token || tab !== "dashboard" || user?.role !== "admin") return;
+    const request = new AbortController();
+    countConfirmedBookings(token, request.signal)
+      .then((count) => { if (!request.signal.aborted) setConfirmed(count); })
+      .catch(() => { if (!request.signal.aborted) setConfirmed(null); });
+    return () => request.abort();
+  }, [usesBackend, token, tab, user?.role]);
   const loaded = directory?.token === token && directory !== null;
   const allUsers = usesBackend ? (loaded ? directory.result : []) : users;
   const visibleUsers = allUsers.filter((account) => matchesQuery(userQuery, [account.nombre, account.apellidos, account.correo, account.run]));
@@ -53,22 +65,32 @@ export default function Admin() {
 
   const tabs = [
     { id: "dashboard", label: "Resumen", icon: "fa-chart-line" },
-    { id: "productos", label: "Productos y canchas", icon: "fa-boxes-stacked", permission: "products:write" },
+    { id: "productos", label: "Productos y canchas", icon: "fa-boxes-stacked", permission: "products:read" },
     { id: "noticias", label: "Noticias", icon: "fa-newspaper", permission: "news:write" },
     { id: "usuarios", label: "Usuarios", icon: "fa-users", permission: "users:read" },
-    { id: "ordenes", label: "Reservas", icon: "fa-calendar-check", permission: "reservations:manage" },
+    { id: "ordenes", label: "Reservas", icon: "fa-calendar-check", permission: "reservations:read" },
     ...(usesBackend && user.role === "admin" ? [
       { id: "reportes", label: "Reportes", icon: "fa-chart-column" },
       { id: "puntajes", label: "Puntaje de canchas", icon: "fa-star" },
       { id: "infractores", label: "Usuarios infractores", icon: "fa-user-shield", permission: "users:read" },
     ] : []),
     { id: "consultas", label: "Consultas", icon: "fa-envelope", permission: "messages:read" },
-  ].filter((item) => !item.permission || can(item.permission));
-  const activeTab = tabs.some((item) => item.id === tab) ? tab : "dashboard";
+  ].filter((item) => (!item.permission || can(item.permission)) && (item.id !== "dashboard" || user.role !== "encargado"));
+  const activeTab = tabs.some((item) => item.id === tab) ? tab : tabs[0].id;
   const handleCancel = (id) => {
     const result = cancelReservation(id);
     setNotice({ success: result.success, message: result.success ? "Reserva cancelada." : result.message });
   };
+
+  async function changeRole(account, role) {
+    setChangingRole(account.id);
+    try {
+      await changeGatewayRole(account.id, role, token);
+      setDirectory((prev) => prev && ({ ...prev, result: prev.result.map((entry) => entry.id === account.id ? { ...entry, role } : entry) }));
+      setNotice({ success: true, message: "Rol actualizado. La cuenta debe volver a iniciar sesión." });
+    } catch (error) { setNotice({ success: false, message: error.message }); }
+    finally { setChangingRole(null); }
+  }
 
   return <div className="min-vh-100 bg-light d-flex flex-column">
     <Header />
@@ -89,13 +111,13 @@ export default function Admin() {
           <div className="col-sm-6 col-xl-3"><StatCard icon="fa-volleyball" color="primary" number={products.filter((item) => item.active !== false).length} label="Productos publicados" /></div>
           <div className="col-sm-6 col-xl-3"><StatCard icon="fa-newspaper" color="info" number={news.filter((item) => item.active !== false).length} label="Noticias publicadas" /></div>
           {can("users:read") && <div className="col-sm-6 col-xl-3"><StatCard icon="fa-users" color="success" number={usesBackend && !loaded ? "—" : allUsers.length} label="Usuarios registrados" /></div>}
-          {can("reservations:manage") && <div className="col-sm-6 col-xl-3"><StatCard icon="fa-calendar-check" color="warning" number={reservations.filter((item) => item.status === "confirmada").length} label="Reservas confirmadas" /></div>}
+          {can("reservations:manage") && <div className="col-sm-6 col-xl-3"><StatCard icon="fa-calendar-check" color="warning" number={usesBackend ? (confirmed ?? "—") : reservations.filter((item) => item.status === "confirmada").length} label="Reservas confirmadas" /></div>}
         </div>
         <div className="card border-0 shadow-sm p-4"><h3 className="h5 fw-bold">Tu espacio de gestión</h3><p className="text-muted mb-3">Selecciona una sección para administrar el contenido al que tu cuenta tiene acceso.</p>
           <div className="d-flex flex-wrap gap-2">{tabs.filter((item) => item.id !== "dashboard").map((item) => <button key={item.id} className="btn btn-outline-primary" onClick={() => setTab(item.id)}>{item.label}</button>)}</div>
         </div>
       </>}
-      {activeTab === "productos" && can("products:write") && <ContentManager key="products" type="products" />}
+      {activeTab === "productos" && can("products:read") && <ContentManager key="products" type="products" readOnly={!can("products:write")} />}
       {activeTab === "noticias" && can("news:write") && <ContentManager key="news" type="news" />}
       {activeTab === "usuarios" && can("users:read") && <>
         <h2 className="h4 fw-bold mb-4">Usuarios registrados</h2>
@@ -104,13 +126,21 @@ export default function Admin() {
         <div className="mb-3"><label htmlFor="usuario-buscar" className="form-label">Buscar nombre, correo o RUT</label><input id="usuario-buscar" type="search" className="form-control" value={userQuery} onChange={(event) => setUserQuery(event.target.value)} /></div>
         <div className="card border-0 shadow-sm overflow-hidden"><div className="table-responsive"><table className="table align-middle mb-0 admin-table">
           <thead className="table-light"><tr><th scope="col">Usuario</th><th scope="col">RUT</th><th scope="col">Correo</th><th scope="col">Comuna</th><th scope="col">Permisos</th>{canManageBenefits && <th scope="col">Beneficios</th>}</tr></thead>
-          <tbody>{visibleUsers.map((account) => <tr key={account.id}><td><div className="d-flex gap-2 align-items-center"><Avatar src={account.avatar} name={account.nombre} size={36} /><span>{account.nombre} {account.apellidos}</span></div></td><td>{account.run}</td><td>{account.correo}</td><td>{account.comuna || (account.id === user.id && user.comuna) || "—"}</td><td><span className="badge bg-primary-subtle text-primary">{roleLabel(account.role)}</span></td>
+          <tbody>{visibleUsers.map((account) => <tr key={account.id}><td><div className="d-flex gap-2 align-items-center"><Avatar src={account.avatar} name={account.nombre} size={36} /><span>{account.nombre} {account.apellidos}</span></div></td><td>{account.run}</td><td>{account.correo}</td><td>{account.comuna || (account.id === user.id && user.comuna) || "—"}</td><td>{canManageBenefits && account.role !== "admin" ?
+              <select className="form-select form-select-sm" aria-label={"Rol de " + account.nombre} value={account.role}
+                disabled={changingRole !== null} onChange={(event) => changeRole(account, event.target.value)}>
+                <option value="user">Vecino</option><option value="encargado">Encargado de recinto</option>
+              </select> : <span className="badge bg-primary-subtle text-primary">{roleLabel(account.role)}</span>}</td>
             {canManageBenefits && <td><button type="button" className="btn btn-outline-primary btn-sm" onClick={() => setBenefitAccount(account)}>Gestionar beneficios</button></td>}</tr>)}</tbody>
         </table></div></div>
         {canManageBenefits && benefitAccount && <ManageBenefit key={benefitAccount.id} account={benefitAccount} token={token} onClose={() => setBenefitAccount(null)} />}
         {visibleUsers.length === 0 && (!usesBackend || loaded) && <p className="text-muted mt-3">No hay usuarios que coincidan con la búsqueda.</p>}
       </>}
-      {activeTab === "ordenes" && can("reservations:manage") && <><h2 className="h4 fw-bold mb-4">Reservas</h2><ReservationList reservations={reservations} onCancel={handleCancel} showCustomer /></>}
+      {activeTab === "ordenes" && can("reservations:read") && <>
+        <h2 className="h4 fw-bold mb-4">Reservas</h2>
+        {usesBackend ? <MunicipalBookings key={token} token={token} canCancel={can("reservations:manage")} users={allUsers} />
+          : <ReservationList reservations={reservations} onCancel={handleCancel} showCustomer />}
+      </>}
       {activeTab === "reportes" && <ReportsPanel token={token} user={user} />}
       {activeTab === "puntajes" && <CourtRatings token={token} />}
       {activeTab === "infractores" && <InfractionsPanel token={token} users={allUsers} />}

@@ -299,6 +299,7 @@ export default function Solicitudes() {
   const [params, setParams] = useSearchParams();
   const [created, setCreated] = useState(null);
   if (!user) return <Navigate to="/login" replace />;
+  if (user.role === "encargado") return <Navigate to="/admin" replace />;
   const form = params.get("nueva");
   const close = () => setParams({}, { replace: true });
   return <main className="container py-5">

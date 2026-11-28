@@ -1,6 +1,7 @@
 const SESSION_KEY = "aacm_gateway_session";
 const emptySession = { user: null, users: [], token: null };
 const profilePath = "/api/v1/usuarios/perfil";
+const roles = { ADMIN: "admin", ENCARGADO: "encargado", USER: "user" };
 
 export function createGatewayAuth(storage, request = fetch) {
   async function api(path, options) {
@@ -41,7 +42,7 @@ export function createGatewayAuth(storage, request = fetch) {
         nombre: perfil?.nombre || account.nombre,
         correo: account.email,
         run: account.rut,
-        role: account.rolUsuario === "ADMIN" ? "admin" : "user",
+        role: roles[account.rolUsuario] ?? "user",
       },
       users: [],
       token,
@@ -131,6 +132,15 @@ export async function listGatewayUsers(token, signal) {
   const accounts = await response.json();
   return accounts.map((account) => ({
     id: account.id, nombre: account.nombre, correo: account.email, run: account.rut,
-    comuna: account.comuna, role: account.rolUsuario === "ADMIN" ? "admin" : "user",
+    comuna: account.comuna, role: roles[account.rolUsuario] ?? "user",
   }));
+}
+
+export async function changeGatewayRole(id, role, token) {
+  const response = await fetch("/api/v1/usuarios/" + encodeURIComponent(id) + "/rol", {
+    method: "PUT",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ rol: role === "encargado" ? "ENCARGADO" : "USER" }),
+  });
+  if (!response.ok) throw new Error("No se pudo cambiar el rol de la cuenta.");
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import CartItem from "../components/cart/CartItem";
 import CartSummary from "../components/cart/CartSummary";
 import { useCart } from "../context/CartContext";
@@ -126,6 +126,7 @@ export default function Carrito() {
       ? { success: false, text: "El pago no se completó. Puedes reintentar desde el carrito." } : null;
   const notice = message || paymentNotice;
 
+  if (user?.role === "encargado") return <Navigate to="/admin" replace />;
   return <div className="container py-5">
     <h1 className="h3 fw-bold mb-4">Carrito</h1>
     {notice && <div className={`alert ${notice.success ? "alert-success" : "alert-warning"}`} role="status">

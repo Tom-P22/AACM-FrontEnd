@@ -75,9 +75,12 @@ export default function ContentEditor({ type, initialRecord, onClose, onSaved })
       finally { setSaving(false); }
       return;
     }
-    const result = isProduct ? content.saveProduct({ ...form, precio: Number(form.precio), stock: Number(form.stock) }) : content.saveNews(form);
-    if (result.success) onSaved();
-    else setMessage(result.message);
+    setSaving(true);
+    try {
+      const result = await (isProduct ? content.saveProduct({ ...form, precio: Number(form.precio), stock: Number(form.stock) }) : content.saveNews(form));
+      if (result.success) onSaved();
+      else setMessage(result.message);
+    } finally { setSaving(false); }
   };
   return <>
     {message && <p className="alert alert-danger" role="alert">{message}</p>}

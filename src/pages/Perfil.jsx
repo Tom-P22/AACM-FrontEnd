@@ -188,5 +188,6 @@ function ProfileForm({ user, updateProfile, token }) {
 export default function Perfil() {
   const { user, updateProfile, token, usesBackend } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
+  if (user.role === "encargado") return <Navigate to="/admin" replace />;
   return <ProfileForm key={user.id} user={user} updateProfile={updateProfile} token={usesBackend ? token : null} />;
 }

@@ -77,3 +77,15 @@ export function listBookings(userId, token, signal) {
 export function cancelBooking(id, token) {
   return api(`${reservas}/${id}/cancelar`, token, { method: "PUT" });
 }
+
+export function listMunicipalBookings(page, token, signal) {
+  return api(reservas + "/administracion?pagina=" + page, token, { signal });
+}
+
+export function cancelMunicipalBooking(id, token) {
+  return api(reservas + "/administracion/" + encodeURIComponent(id) + "/cancelar", token, { method: "PUT" });
+}
+
+export function countConfirmedBookings(token, signal) {
+  return api(reservas + "/administracion/confirmadas", token, { signal });
+}
