@@ -1,8 +1,10 @@
+import GatewayContactForm from "../components/GatewayContactForm";
+import { useAuth } from "../context/AuthContext";
 import { useState } from "react";
 import { useReservations } from "../context/ReservationContext";
 import ImageUpload from "../components/ImageUpload";
 
-function Contacto() {
+function LocalContact() {
   const [form, setForm] = useState({
     nombre: "",
     correo: "",
@@ -102,4 +104,7 @@ function Contacto() {
   );
 }
 
-export default Contacto;
+export default function Contacto() {
+  const { usesBackend, user, token } = useAuth();
+  return usesBackend ? <GatewayContactForm key={user?.id} user={user} token={token} /> : <LocalContact />;
+}
