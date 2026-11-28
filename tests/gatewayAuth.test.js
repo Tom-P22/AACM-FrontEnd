@@ -48,3 +48,31 @@ test("un 401 de login muestra el error y no crea sesión", async () => {
   await assert.rejects(auth.login("vecino@example.com", "incorrecta"), /Correo o contraseña incorrectos/);
   assert.equal((await auth.load()).user, null);
 });
+
+test("el registro envía el contrato de vecino y deja el inicio de sesión disponible", async () => {
+  const storage = createStorage();
+  const auth = createGatewayAuth(storage, async (path, options) => {
+    assert.equal(path, "/api/v1/usuarios");
+    assert.equal(options.method, "POST");
+    assert.deepEqual(JSON.parse(options.body), {
+      rut: "123456785",
+      nombre: "Ana Pérez",
+      email: "vecino@example.com",
+      password: "ClaveDePrueba",
+      tipoUsuario: "PERSONA_NATURAL",
+      rolUsuario: "USER",
+    });
+    return Response.json({ id: 14 }, { status: 201 });
+  });
+
+  const session = await auth.register({
+    run: "123456785",
+    nombre: "Ana",
+    apellidos: "Pérez",
+    correo: " Vecino@example.com ",
+    password: "ClaveDePrueba",
+  });
+
+  assert.equal(session.user, null);
+  assert.equal((await auth.load()).token, null);
+});
