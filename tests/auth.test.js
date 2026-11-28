@@ -79,14 +79,14 @@ test("edita perfil y persiste sin permitir cambios de rol, RUT, ID ni contraseñ
   const updated = (await auth.updateProfile(original.id, {
     nombre: "Ana", correo: " ANA@DUOC.CL ", telefono: "+56 9 1234 5678",
     role: "admin", id: "otro", run: "111111111", password: "OtraClave",
-    fechaNac: "2020-01-01", credential: {},
+    fechaNac: "1985-10-21", credential: {},
   })).user;
   assert.equal(updated.nombre, "Ana");
   assert.equal(updated.correo, "ana@duoc.cl");
   assert.equal(updated.role, "user");
   assert.equal(updated.id, original.id);
   assert.equal(updated.run, original.run);
-  assert.equal(updated.fechaNac, original.fechaNac);
+  assert.equal(updated.fechaNac, "1985-10-21");
   assert.equal((await createLocalAuth(storage, webcrypto).load()).user.nombre, "Ana");
   auth.logout();
   await assert.rejects(auth.login("ana@duoc.cl", "OtraClave"), /incorrectos/);

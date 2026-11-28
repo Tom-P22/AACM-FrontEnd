@@ -5,10 +5,13 @@ import { REGIONES_COMUNAS } from "../data/products";
 import Avatar from "../components/Avatar";
 import { DEFAULT_AVATAR, MAX_AVATAR_BYTES } from "../utils/avatar.js";
 import { roleLabel } from "../utils/permissions.js";
+import { fechaMaxima18Anos } from "../utils/validations";
+import { BenefitForm } from "./Solicitudes";
+import { useNow } from "../hooks/useNow";
 
-function ProfileForm({ user, updateProfile }) {
+function ProfileForm({ user, updateProfile, token }) {
   const [form, setForm] = useState(() => ({
-    nombre: user.nombre || "", apellidos: user.apellidos || "", correo: user.correo || "",
+    nombre: user.nombre || "", apellidos: user.apellidos || "", correo: user.correo || "", fechaNac: user.fechaNac || "",
     region: user.region || "", comuna: user.comuna || "", direccion: user.direccion || "",
     telefono: user.telefono || "", deporteFavorito: user.deporteFavorito || "",
     avatar: user.avatar || DEFAULT_AVATAR,
@@ -17,6 +20,10 @@ function ProfileForm({ user, updateProfile }) {
   const [saving, setSaving] = useState(false);
   const [readingPhoto, setReadingPhoto] = useState(false);
   const [editing, setEditing] = useState(false);
+  const now = useNow();
+  const sixtyYearsAgo = new Date(now);
+  sixtyYearsAgo.setFullYear(sixtyYearsAgo.getFullYear() - 60);
+  const eligible = Boolean(user.fechaNac) && new Date(`${user.fechaNac}T00:00:00`) <= sixtyYearsAgo;
   const reset = () => {
     setForm(Object.fromEntries(Object.keys(form).map((key) => [key, user[key] || (key === "avatar" ? DEFAULT_AVATAR : "")])));
     setMessage(null);
@@ -59,8 +66,20 @@ function ProfileForm({ user, updateProfile }) {
 
   return (
     <div className="container py-5">
-      <div className="card shadow-sm p-4 mx-auto" style={{ maxWidth: "800px" }}>
-        <h1 className="h4 fw-bold">Mi perfil</h1>
+      <div className="row g-4">
+      <aside className="col-lg-4">
+        <div className="card border-0 shadow-sm p-4 text-center">
+          <div className="mx-auto mb-3"><Avatar src={form.avatar} name={user.nombre} size={112} /></div>
+          <h1 className="h4 fw-bold mb-1">{user.nombre} {user.apellidos}</h1>
+          <p className="text-muted mb-2" style={{ overflowWrap: "anywhere" }}>{user.correo}</p>
+          <span className="badge bg-primary-subtle text-primary align-self-center">{roleLabel(user.role)}</span>
+          <hr />
+          <Link to="/mis-reservas" className="btn btn-outline-primary">Ver mis reservas</Link>
+        </div>
+      </aside>
+      <div className="col-lg-8">
+      <div className="card border-0 shadow-sm p-4">
+        <h2 className="h4 fw-bold">Información personal</h2>
         <p className="text-muted">Tu información personal y tus datos de contacto.</p>
         <div className="bg-light rounded p-3 mb-4">
           <div><strong>RUT:</strong> {user.run}</div>
@@ -107,6 +126,10 @@ function ProfileForm({ user, updateProfile }) {
                 </div>
               ))}
               <div className="col-md-6">
+                <label htmlFor="perfil-fechaNac" className="form-label fw-semibold">Fecha de nacimiento</label>
+                <input id="perfil-fechaNac" name="fechaNac" type="date" autoComplete="bday" max={fechaMaxima18Anos()} className="form-control" value={form.fechaNac} onChange={change} />
+              </div>
+              <div className="col-md-6">
                 <label htmlFor="perfil-region" className="form-label fw-semibold">Región *</label>
                 <select id="perfil-region" name="region" className="form-select" value={form.region} onChange={change} required>
                   <option value="">Selecciona una región</option>
@@ -140,12 +163,14 @@ function ProfileForm({ user, updateProfile }) {
         <Link to="/mis-reservas" className="mt-3">Ver mis reservas</Link>
         <Link to="/productos" className="mt-3">Ir al catálogo</Link>
       </div>
+      {token && <BenefitForm token={token} eligible={eligible} />}
+      </div></div>
     </div>
   );
 }
 
 export default function Perfil() {
-  const { user, updateProfile } = useAuth();
+  const { user, updateProfile, token, usesBackend } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
-  return <ProfileForm key={user.id} user={user} updateProfile={updateProfile} />;
+  return <ProfileForm key={user.id} user={user} updateProfile={updateProfile} token={usesBackend ? token : null} />;
 }

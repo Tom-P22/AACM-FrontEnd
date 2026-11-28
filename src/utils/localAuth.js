@@ -139,7 +139,8 @@ export function createLocalAuth(storage, crypto) {
         .filter((key) => Object.hasOwn(data, key)).map((key) => [key, data[key]])) });
       validateProfile(profile);
       if (accounts.some((item) => item.id !== id && item.correo === profile.correo)) throw new Error("Este correo ya está registrado.");
-      const updated = { ...account, ...profile };
+        if (data.fechaNac && !validarMayorDeEdad(data.fechaNac)) throw new Error("Ingresa una fecha de nacimiento válida.");
+        const updated = { ...account, ...profile, fechaNac: data.fechaNac || account.fechaNac };
       const next = accounts.map((item) => item.id === id ? updated : item);
       write(ACCOUNTS_KEY, next);
       return snapshot(next, updated);

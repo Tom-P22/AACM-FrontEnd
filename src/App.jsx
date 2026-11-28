@@ -13,6 +13,8 @@ import Registro from "./pages/Registro";
 import Admin from "./pages/Admin";
 import Perfil from "./pages/Perfil";
 import MisReservas from "./pages/MisReservas";
+import Solicitudes from "./pages/Solicitudes";
+import RecuperarClave from "./pages/RecuperarClave";
 import NotFound from "./pages/NotFound";
 import { ReservationProvider } from "./context/ReservationContext";
 import { ContentProvider } from "./context/ContentContext";
@@ -33,9 +35,11 @@ function App() {
                   <Route path="/contacto" element={<Contacto />} />
                   <Route path="/carrito" element={<Carrito />} />
                   <Route path="/login" element={<Login />} />
+                  <Route path="/recuperar-clave" element={<RecuperarClave />} />
                   <Route path="/registro" element={<Registro />} />
                   <Route path="/perfil" element={<Perfil />} />
                   <Route path="/mis-reservas" element={<MisReservas />} />
+                  <Route path="/solicitudes" element={<Solicitudes />} />
                   <Route path="*" element={<NotFound />} />
                 </Route>
                 <Route path="/admin" element={<Admin />} />

@@ -42,10 +42,11 @@ function renderCatalog() {
 it("mantiene el catálogo original y abre un detalle de solo lectura para visitantes", async () => {
   const user = userEvent.setup();
   const fetchCatalog = vi.fn(async (path) => {
+    if (path.endsWith("/tarifa")) return Response.json({ monto: 15000 });
     if (path === "/api/v1/inventario/catalogo") {
       return Response.json([{ id: 2, nombre: "Set de Petos Deportivos (10 unid.)", idRecinto: 1, stockDisponible: 4, precio: 18000 }]);
     }
-    if (path.includes("/disponibilidad?")) return Response.json(["09:00:00"]);
+    if (path.includes("/disponibilidad?")) return Response.json(["09:00:00", "10:00:00"]);
     if (path === "/api/v1/reservas") return Response.json({ idReserva: 1 }, { status: 201 });
     return Response.json([{ idCancha: 7, nombre: "Cancha Central", activo: true, tipoDeCancha: "SINTETICA", recinto: "Gimnasio Municipal" }]);
   });
@@ -84,17 +85,16 @@ it("mantiene el catálogo original y abre un detalle de solo lectura para visita
   const signedInCourt = (await screen.findByRole("heading", { name: "Cancha Central" })).closest(".card");
   await user.click(within(signedInCourt).getByRole("button", { name: "Reservar" }));
   const booking = screen.getByRole("dialog", { name: "Cancha Central" });
-  await within(booking).findByRole("option", { name: "09:00" });
-  await user.selectOptions(within(booking).getByLabelText("Hora de inicio"), "09:00");
-  await user.click(within(booking).getByRole("button", { name: "Reservar horario" }));
-  expect(await screen.findByRole("heading", { name: "Mis reservas" })).toBeInTheDocument();
-  expect(fetchCatalog).toHaveBeenCalledWith("/api/v1/reservas", expect.objectContaining({
-    method: "POST",
-    headers: expect.objectContaining({ Authorization: "Bearer token-de-prueba" }),
-  }));
+  expect(within(booking).getByRole("button", { name: "Agregar al carrito" })).toBeDisabled();
+  await user.click(within(booking).getByRole("button", { name: "Consultar horario" }));
+  await user.click(await within(booking).findByRole("button", { name: "09:00" }));
+  await user.click(within(booking).getByRole("button", { name: "10:00" }));
+  await user.click(within(booking).getByRole("button", { name: "Agregar al carrito" }));
+  expect(within(signedInCourt).getByRole("button", { name: "En el carrito (2)" })).toBeInTheDocument();
+  expect(fetchCatalog.mock.calls.some(([path, options]) => path === "/api/v1/reservas" && options?.method === "POST")).toBe(false);
 });
 
-it("mantiene los controles originales del carrito para usuarios con sesión en demo", async () => {
+it("permite elegir un bloque y editar el carrito en demo", async () => {
   auth.usesBackend = false;
   auth.isAuthenticated = true;
   const user = userEvent.setup();
@@ -102,8 +102,15 @@ it("mantiene los controles originales del carrito para usuarios con sesión en d
 
   const court = screen.getByRole("heading", { name: /Cancha de Fútbol 7/ }).closest(".card");
   await user.click(within(court).getByRole("button", { name: "Agregar a Reservas" }));
+  const initial = screen.getByRole("dialog", { name: /Cancha de Fútbol 7/ });
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  await user.clear(within(initial).getByLabelText("Fecha de reserva"));
+  await user.type(within(initial).getByLabelText("Fecha de reserva"), tomorrow);
+  await user.click(within(initial).getByRole("button", { name: "Consultar horario" }));
+  await user.click(within(initial).getByRole("button", { name: "09:00" }));
+  await user.click(within(initial).getByRole("button", { name: "Agregar al carrito" }));
   await user.click(within(court).getByRole("button", { name: "En el carrito (1)" }));
   const details = screen.getByRole("dialog", { name: /Cancha de Fútbol 7/ });
-  expect(within(details).getByRole("button", { name: "Actualizar Reserva" })).toBeInTheDocument();
+  expect(within(details).getByRole("button", { name: "Actualizar carrito" })).toBeInTheDocument();
   expect(within(details).getByRole("button", { name: "Quitar de Reservas" })).toBeInTheDocument();
 });

@@ -17,7 +17,7 @@ async function request(path, token, signal) {
       : [403, 409, 502, 503].includes(response.status) && error?.mensaje
         ? error.mensaje
         : "No se pudo completar la operación de Webpay de prueba. Reintenta.";
-    throw new Error(message);
+    throw new Error(message, { cause: response.status });
   }
   return response.json();
 }

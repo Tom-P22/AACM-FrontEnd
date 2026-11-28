@@ -33,6 +33,7 @@ export function CartProvider({ children }) {
       !products.some((product) => product.id === item.id)),
     discountApplied: coupon !== "", cartError: state.error,
     updateQuantity: (product, quantity) => mutate(() => store.setQuantity(product.id, quantity)),
+    setBlocks: (product, date, hours, quantity) => mutate(() => store.setBlocks(product.id, date, hours, quantity)),
     addToCart: (product) => mutate(() => store.add(product.id)),
     removeFromCart: (id) => mutate(() => store.setQuantity(id, 0)),
     clearCart: () => mutate(() => store.clear()),

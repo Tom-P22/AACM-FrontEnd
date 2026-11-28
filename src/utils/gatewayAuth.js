@@ -101,7 +101,7 @@ export function createGatewayAuth(storage, request = fetch) {
       const next = snapshot(await api(profilePath, {
         method: "PUT",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ correo, perfil }),
+        body: JSON.stringify({ correo, perfil: { ...perfil, fechaNac: perfil.fechaNac || null } }),
       }), token);
       storage.setItem(SESSION_KEY, JSON.stringify({ email: next.user.correo, token }));
       return next;

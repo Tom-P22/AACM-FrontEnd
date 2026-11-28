@@ -20,11 +20,12 @@ export function normalizeItems(items, products = INITIAL_PRODUCTS) {
     const product = catalogProduct(item?.id, products);
     if (ids.has(product.id)) throw new Error("El carrito contiene productos duplicados.");
     ids.add(product.id);
-    if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > capacity(product)) {
+    const limit = product.courtId && item.hours?.length ? 14 : capacity(product);
+    if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > limit) {
       throw new Error(`La cantidad de ${product.nombre} debe estar entre 1 y ${capacity(product)}.`);
     }
     // El precio se obtiene del catálogo, nunca de los datos recibidos.
-    return { ...product, quantity: item.quantity };
+    return { ...product, quantity: item.quantity, ...(item.date && { date: item.date, hours: item.hours }) };
   });
 }
 
@@ -48,7 +49,8 @@ export function changeQuantity(items, id, quantity, products = INITIAL_PRODUCTS)
 export function reconcileItems(items, products) {
   return items.flatMap((item) => {
     const product = products.find((entry) => entry.id === item.id && entry.active !== false);
-    return product && capacity(product) > 0 ? [{ ...product, quantity: Math.min(item.quantity, capacity(product)) }] : [];
+    const limit = product?.courtId && item.hours?.length ? 14 : capacity(product || {});
+    return product && capacity(product) > 0 ? [{ ...product, quantity: Math.min(item.quantity, limit), ...(item.date && { date: item.date, hours: item.hours }) }] : [];
   });
 }
 
@@ -68,12 +70,12 @@ export function createCartStore(storage, getProducts = () => INITIAL_PRODUCTS, {
     const adjusted = available.filter((item) => !deferred.includes(item)).map((item) => {
       const product = catalogProduct(item?.id, products);
       if (!Number.isInteger(item.quantity) || item.quantity < 1) throw new Error("El carrito contiene una cantidad inválida.");
-      return { ...item, quantity: Math.min(item.quantity, capacity(product)) };
+      return { ...item, quantity: Math.min(item.quantity, product.courtId && item.hours?.length ? 14 : capacity(product)) };
     }).filter((item) => item.quantity > 0);
     return { items: [...normalizeItems(adjusted, products), ...deferred], coupon: saved.coupon === VALID_COUPON ? VALID_COUPON : "", date: saved.date, time: saved.time };
   };
   const save = (next) => {
-    writeJson(storage, CART_KEY, { ...next, items: next.items.map(({ id, quantity }) => ({ id, quantity })) });
+    writeJson(storage, CART_KEY, { ...next, items: next.items.map(({ id, quantity, date, hours }) => ({ id, quantity, ...(date && { date, hours }) })) });
     return next;
   };
   const setQuantity = (id, quantity, prev = load()) => {
@@ -85,6 +87,17 @@ export function createCartStore(storage, getProducts = () => INITIAL_PRODUCTS, {
   return {
     load,
     setQuantity,
+    setBlocks(id, date, hours, quantity) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Array.isArray(hours) || !hours.length ||
+          new Set(hours).size !== hours.length || !hours.every((hour) => /^(0[89]|1\d|2[01]):00$/.test(hour))) {
+        throw new Error("Selecciona al menos un bloque válido.");
+      }
+      const prev = load();
+      const product = catalogProduct(id, getProducts());
+      const item = { id, quantity: product.courtId ? hours.length : quantity, date, hours: [...hours].sort() };
+      normalizeItems([item], getProducts());
+      return save({ ...prev, items: [...prev.items.filter((entry) => entry.id !== id), item] });
+    },
     add(id) {
       const prev = load();
       const quantity = (prev.items.find((item) => item.id === id)?.quantity || 0) + 1;

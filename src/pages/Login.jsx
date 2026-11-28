@@ -15,7 +15,8 @@ function Login() {
   const [submitting, setSubmitting] = useState(false);
 
   const destination = (account) => {
-    if (usesBackend && isWebpayOrder(state?.webpayOrder)) return `/mis-reservas?webpay=${state.webpayOrder}`;
+    if (usesBackend && isWebpayOrder(state?.webpayOrder)) return `/carrito?webpay=${state.webpayOrder}`;
+    if (state?.returnToCart) return "/carrito";
     if (state?.returnToCatalog === true) return "/productos";
     return hasPermission(account, "admin:access") ? "/admin" : "/perfil";
   };
@@ -48,6 +49,7 @@ function Login() {
 
         {state?.registered && <div className="alert alert-success" role="status">Cuenta creada. Ya puedes iniciar sesión.</div>}
         {error && <div className="alert alert-danger" role="alert">{error}</div>}
+        {usesBackend && <Link to="/recuperar-clave" className="d-block mb-3">Olvidé mi contraseña</Link>}
         <form id="form-login" onSubmit={handleSubmit}>
           <div className="mb-3">
             <label htmlFor="login-correo" className="form-label fw-semibold">

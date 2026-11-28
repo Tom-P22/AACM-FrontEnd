@@ -38,6 +38,16 @@ Reconstruye `gateway`, `ms-reservas` y `ms-pagos`. Abre el catálogo en modo API
 
 Para servir los archivos compilados en modo API, ejecuta `npm run build:api` y configura el servidor web para reenviar `/api` al Gateway y servir `index.html` en las rutas de React.
 
+## Recuperación de contraseña
+
+Para habilitar el envío de enlaces, configura en el `.env` del backend:
+
+- `AACM_RESET_RESEND_KEY` con la clave del proveedor de correo.
+- `AACM_RESET_FROM` con el remitente verificado.
+- `AACM_RESET_ORIGIN` con el origen del frontend al que podrá acceder quien reciba el enlace.
+
+Reconstruye `ms-usuarios` y `gateway`. Los enlaces duran 20 minutos y se pueden usar una sola vez.
+
 ## Cuentas disponibles
 
 | Rol | Correo | Contraseña |

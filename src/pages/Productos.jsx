@@ -14,12 +14,12 @@ import GatewayBookingForm from "../components/GatewayBookingForm";
 import { listAvailableHours } from "../utils/gatewayReservas";
 
 export default function Productos() {
-  const { usesBackend, isAuthenticated, user, token } = useAuth();
+  const { usesBackend, isAuthenticated, token } = useAuth();
   const { catalogProducts: products, catalog, equipment, refreshCatalog } = useContent();
   const [filtro, setFiltro] = useState("ALL");
   const [query, setQuery] = useState("");
   const [availability, setAvailability] = useState(null);
-  const { updateQuantity, getItemQuantity, date, time, setSchedule } = useCart();
+  const { items, setBlocks, updateQuantity, getItemQuantity, date, time, setSchedule } = useCart();
   const { reservations } = useReservations();
   const now = useNow();
   const courtIds = products.filter((item) => item.courtId).map((item) => item.courtId).join(",");
@@ -41,7 +41,6 @@ export default function Productos() {
   
   // Estado para controlar el modal y el producto seleccionado
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [modalQuantity, setModalQuantity] = useState(1);
 
   const modalRef = useRef(null);
   useEffect(() => {
@@ -71,22 +70,12 @@ export default function Productos() {
 
   // Abrir Modal de detalle
   const handleOpenModal = (product) => {
-    const currentQty = canEditReservation ? getItemQuantity(product.id) : 0;
     setSelectedProduct(product);
-    setModalQuantity(currentQty > 0 ? currentQty : 1);
   };
 
   // Cerrar Modal
   const handleCloseModal = () => {
     setSelectedProduct(null);
-  };
-
-  // Guardar/Actualizar la cantidad desde el modal
-  const handleSaveModal = () => {
-    if (canEditReservation && selectedProduct) {
-      const result = updateQuantity(selectedProduct, modalQuantity);
-      if (result.success) handleCloseModal();
-    }
   };
 
   // Eliminar producto de la reserva desde el modal
@@ -187,11 +176,7 @@ export default function Productos() {
                     }`}
                     onClick={(e) => {
                       e.stopPropagation(); // Evita reabrir el modal al pulsar directamente el botón
-                      if (!canEditReservation || inCart || p.courtId) {
-                        handleOpenModal(p);
-                      } else {
-                        updateQuantity(p, 1);
-                      }
+                      handleOpenModal(p);
                     }}
                   >
                     <i
@@ -264,33 +249,13 @@ export default function Productos() {
                       )}
                     </div>
 
-                    {usesBackend && isAuthenticated && selectedProduct.courtId && (
-                      <GatewayBookingForm key={selectedProduct.courtId} courtId={selectedProduct.courtId} userId={user.id} token={token} initialDate={date} initialHour={time} now={now} onScheduleChange={setSchedule} />
-                    )}
-                    {canEditReservation && <div className="my-3">
-                      <label className="form-label fw-bold small">Cantidad:</label>
-                      <div className="d-flex align-items-center gap-2">
-                        <button
-                          className="btn btn-outline-secondary btn-sm px-3"
-                          disabled={modalQuantity <= 1}
-                          aria-label="Reducir cantidad"
-                          onClick={() =>
-                            setModalQuantity((q) => Math.max(1, q - 1))
-                          }
-                        >
-                          -
-                        </button>
-                        <span className="fw-bold px-2">{modalQuantity}</span>
-                        <button
-                          className="btn btn-outline-secondary btn-sm px-3"
-                          disabled={modalQuantity >= capacity(selectedProduct)}
-                          aria-label="Aumentar cantidad"
-                          onClick={() => setModalQuantity((q) => Math.min(capacity(selectedProduct), q + 1))}
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>}
+                    {isAuthenticated && <GatewayBookingForm key={selectedProduct.id} product={selectedProduct} token={token}
+                      selected={items.find((item) => item.id === selectedProduct.id)} now={now} reservations={reservations}
+                      onAdd={(day, blocks, quantity) => {
+                        const result = setBlocks(selectedProduct, day, blocks, quantity);
+                        if (result.success) handleCloseModal();
+                        return result;
+                      }} />}
                   </div>
                 </div>
               </div>
@@ -312,16 +277,6 @@ export default function Productos() {
                   >
                     {canEditReservation ? "Cancelar" : "Cerrar"}
                   </button>
-                  {canEditReservation && <button
-                    type="button"
-                    className="btn btn-primary fw-bold"
-                    onClick={handleSaveModal}
-                    disabled={capacity(selectedProduct) === 0 || !Number.isFinite(selectedProduct.precio)}
-                  >
-                    {getItemQuantity(selectedProduct.id) > 0
-                      ? "Actualizar Reserva"
-                      : "Agregar a Reservas"}
-                  </button>}
                 </div>
               </div>
             </div>

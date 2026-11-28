@@ -12,9 +12,10 @@ import Avatar from "../components/Avatar";
 import { roleLabel } from "../utils/permissions.js";
 import MessagesPanel from "../components/admin/MessagesPanel";
 import { matchesQuery } from "../utils/filters.js";
+import { RequestList } from "./Solicitudes";
 
 export default function Admin() {
-  const { users, user, isAuthenticated, canAccessAdmin, can } = useAuth();
+  const { users, user, token, usesBackend, isAuthenticated, canAccessAdmin, can } = useAuth();
   const { products, news } = useContent();
   const { reservations, cancelReservation } = useReservations();
   const [tab, setTab] = useState("dashboard");
@@ -77,7 +78,10 @@ export default function Admin() {
         </table></div></div>
       </>}
       {activeTab === "ordenes" && can("reservations:manage") && <><h2 className="h4 fw-bold mb-4">Reservas</h2><ReservationList reservations={reservations} onCancel={handleCancel} showCustomer /></>}
-      {activeTab === "consultas" && can("messages:read") && <MessagesPanel />}
+      {activeTab === "consultas" && can("messages:read") && <>
+        {usesBackend && user.role === "admin" && <section className="card p-4 mb-4"><h2 className="h5">Solicitudes de vecinos</h2><RequestList token={token} admin /></section>}
+        <MessagesPanel />
+      </>}
     </main>
     <Footer />
   </div>;
