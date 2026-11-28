@@ -45,7 +45,9 @@ export default function ContentManager({ type }) {
   const [message, setMessage] = useState(null);
   const [query, setQuery] = useState(""); const [status, setStatus] = useState("");
   const [pending, setPending] = useState(null);
-  const visible = records.filter((record) => (!status || (status === "published" ? record.active !== false : record.active === false)) && matchesQuery(query, [record.nombre, record.titulo, record.categoria]));
+  const [source, setSource] = useState("municipal");
+  const isLocal = (record) => !record.courtId && !record.equipmentId;
+  const visible = records.filter((record) => (!managedInventory || (source === "local") === isLocal(record)) && (!status || (status === "published" ? record.active !== false : record.active === false)) && matchesQuery(query, [record.nombre, record.titulo, record.categoria]));
   const toggle = async (record) => {
     if (managedInventory && (record.equipmentId || record.courtId)) {
       try {
@@ -70,7 +72,15 @@ export default function ContentManager({ type }) {
     {inventoryError && <p className="alert alert-warning" role="alert">{inventoryError}</p>}
     {message && <p className={`alert ${message.success ? "alert-success" : "alert-danger"}`} role="alert">{message.text}</p>}
     {form && <ContentEditor key={form.id || "new"} type={type} initialRecord={form.id ? form : null} onClose={() => setForm(null)} onSaved={() => { setForm(null); setRevision((n) => n + 1); setMessage({ success: true, text: "Cambios guardados correctamente." }); }} />}
-    <div className="row g-3 mb-3"><div className="col-md-8"><label htmlFor="contenido-buscar" className="form-label">Buscar {isProduct ? "productos" : "noticias"}</label><input id="contenido-buscar" type="search" className="form-control" value={query} onChange={(event) => setQuery(event.target.value)} /></div><div className="col-md-4"><label htmlFor="contenido-filtrar" className="form-label">Estado</label><select id="contenido-filtrar" className="form-select" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Todos</option><option value="published">Publicados</option><option value="archived">Archivados</option></select></div></div>
+    {managedInventory && <div className="mb-3">
+      <label htmlFor="catalog-source" className="form-label">Origen</label>
+      <select id="catalog-source" className="form-select w-auto" value={source} onChange={(event) => { setSource(event.target.value); setStatus(event.target.value === "local" ? "published" : ""); }}>
+        <option value="municipal">Catálogo municipal</option>
+        <option value="local">Registros locales</option>
+      </select>
+      {source === "local" && <p className="form-text mb-0">Estos registros se guardan en este navegador. El sitio público usa el catálogo municipal.</p>}
+    </div>}
+    <div className="row g-3 mb-3"><div className="col-md-8"><label htmlFor="contenido-buscar" className="form-label">Buscar {isProduct ? "productos" : "noticias"}</label><input id="contenido-buscar" type="search" className="form-control" value={query} onChange={(event) => setQuery(event.target.value)} /></div><div className="col-md-4"><label htmlFor="contenido-filtrar" className="form-label">Estado</label><select id="contenido-filtrar" className="form-select" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Todos</option><option value="published">{managedInventory && source === "local" ? "Activos" : "Publicados"}</option><option value="archived">Archivados</option></select></div></div>
     {visible.length === 0 && <p className="text-muted">No hay registros que coincidan con la búsqueda.</p>}
     <div className="card shadow-sm border-0 overflow-hidden"><div className="table-responsive">
       <table className="table align-middle mb-0 admin-table">
@@ -79,7 +89,7 @@ export default function ContentManager({ type }) {
           <td><div className="d-flex align-items-center gap-3"><img src={record.imagen} alt="" className="admin-thumbnail rounded" /><span className="fw-semibold">{isProduct ? record.nombre : record.titulo}</span></div></td>
           <td>{record.categoria}</td><td className="text-nowrap">{isProduct ? (Number.isFinite(record.precio) ? formatCLP(record.precio) : "—") : record.fecha}</td>
           {isProduct && <td>{record.stock}</td>}
-          <td><span className={`badge ${record.active === false ? "bg-secondary-subtle text-secondary" : "bg-success-subtle text-success"}`}>{record.active === false ? "Archivado" : managedInventory && record.categoria === "Canchas" && !record.courtId ? "Local" : "Publicado"}</span></td>
+          <td><span className={`badge ${record.active === false || (managedInventory && isLocal(record)) ? "bg-secondary-subtle text-secondary" : "bg-success-subtle text-success"}`}>{record.active === false ? "Archivado" : managedInventory && isLocal(record) ? "Local" : "Publicado"}</span></td>
           <td><div className="d-flex gap-2"><button className="btn btn-sm btn-outline-primary" onClick={() => { setForm({ ...record }); setMessage(null); }}>Editar</button>
             <button className="btn btn-sm btn-outline-secondary" onClick={() => record.active === false ? toggle(record) : setPending(record)}>{record.active === false ? "Restaurar" : "Archivar"}</button></div></td>
         </tr>)}</tbody>
