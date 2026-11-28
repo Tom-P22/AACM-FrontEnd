@@ -30,5 +30,5 @@ export const tipos = {
 export const benefitTypes = ["COLEGIO", "EMPRESA_PRIVADA", "FUNDACION_BENEFICA", "TERCERA_EDAD"];
 
 export const estados = {
-  PENDIENTE: "Pendiente", EN_REVISION: "En revisión", RESPONDIDA: "Resuelta", APROBADA: "Aprobada", RECHAZADA: "Rechazada",
+  PENDIENTE: "Pendiente", EN_REVISION: "En revisión", RESPONDIDA: "Resuelta", APROBADA: "Aprobada", RECHAZADA: "Rechazada", REVOCADA: "Revocada",
 };

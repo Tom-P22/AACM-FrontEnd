@@ -13,6 +13,7 @@ import { roleLabel } from "../utils/permissions.js";
 import ReportsPanel from "../components/admin/ReportsPanel";
 import CourtRatings from "../components/admin/CourtRatings";
 import { InfractionsPanel } from "../components/Infractions";
+import ManageBenefit from "../components/admin/ManageBenefit";
 import MessagesPanel from "../components/admin/MessagesPanel";
 import { matchesQuery } from "../utils/filters.js";
 import { RequestList } from "./Solicitudes";
@@ -25,6 +26,8 @@ export default function Admin() {
   const [tab, setTab] = useState("dashboard");
   const [notice, setNotice] = useState(null);
   const [userQuery, setUserQuery] = useState("");
+  const [benefitAccount, setBenefitAccount] = useState(null);
+  const canManageBenefits = usesBackend && user?.role === "admin";
   const [directory, setDirectory] = useState(null);
   const [directoryError, setDirectoryError] = useState("");
   const [directoryRetry, setDirectoryRetry] = useState(0);
@@ -100,9 +103,11 @@ export default function Admin() {
         {usesBackend && directoryError && <p className="alert alert-warning" role="alert">{directoryError} <button className="btn btn-link" onClick={() => { setDirectoryError(""); setDirectoryRetry((n) => n + 1); }}>Reintentar</button></p>}
         <div className="mb-3"><label htmlFor="usuario-buscar" className="form-label">Buscar nombre, correo o RUT</label><input id="usuario-buscar" type="search" className="form-control" value={userQuery} onChange={(event) => setUserQuery(event.target.value)} /></div>
         <div className="card border-0 shadow-sm overflow-hidden"><div className="table-responsive"><table className="table align-middle mb-0 admin-table">
-          <thead className="table-light"><tr><th scope="col">Usuario</th><th scope="col">RUT</th><th scope="col">Correo</th><th scope="col">Comuna</th><th scope="col">Permisos</th></tr></thead>
-          <tbody>{visibleUsers.map((account) => <tr key={account.id}><td><div className="d-flex gap-2 align-items-center"><Avatar src={account.avatar} name={account.nombre} size={36} /><span>{account.nombre} {account.apellidos}</span></div></td><td>{account.run}</td><td>{account.correo}</td><td>{account.comuna || (account.id === user.id && user.comuna) || "—"}</td><td><span className="badge bg-primary-subtle text-primary">{roleLabel(account.role)}</span></td></tr>)}</tbody>
+          <thead className="table-light"><tr><th scope="col">Usuario</th><th scope="col">RUT</th><th scope="col">Correo</th><th scope="col">Comuna</th><th scope="col">Permisos</th>{canManageBenefits && <th scope="col">Beneficios</th>}</tr></thead>
+          <tbody>{visibleUsers.map((account) => <tr key={account.id}><td><div className="d-flex gap-2 align-items-center"><Avatar src={account.avatar} name={account.nombre} size={36} /><span>{account.nombre} {account.apellidos}</span></div></td><td>{account.run}</td><td>{account.correo}</td><td>{account.comuna || (account.id === user.id && user.comuna) || "—"}</td><td><span className="badge bg-primary-subtle text-primary">{roleLabel(account.role)}</span></td>
+            {canManageBenefits && <td><button type="button" className="btn btn-outline-primary btn-sm" onClick={() => setBenefitAccount(account)}>Gestionar beneficios</button></td>}</tr>)}</tbody>
         </table></div></div>
+        {canManageBenefits && benefitAccount && <ManageBenefit key={benefitAccount.id} account={benefitAccount} token={token} onClose={() => setBenefitAccount(null)} />}
         {visibleUsers.length === 0 && (!usesBackend || loaded) && <p className="text-muted mt-3">No hay usuarios que coincidan con la búsqueda.</p>}
       </>}
       {activeTab === "ordenes" && can("reservations:manage") && <><h2 className="h4 fw-bold mb-4">Reservas</h2><ReservationList reservations={reservations} onCancel={handleCancel} showCustomer /></>}
