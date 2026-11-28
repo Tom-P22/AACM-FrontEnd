@@ -81,18 +81,32 @@ export function InfractionsPanel({ token, users }) {
     </form>
     {!items && !error && <p role="status">Cargando infracciones.</p>}
     {items?.length === 0 && <p className="text-muted">Aún no hay infracciones registradas.</p>}
-    {[...grouped].map(([id, records]) => {
-      const active = records.filter((item) => item.activa).length;
-      return <section key={id} className="border-bottom mb-3 pb-2">
-        <h3 className="h6">{users.find((user) => user.id === id)?.nombre || "Usuario #" + id}
-          <span className={"badge ms-2 " + (active >= 3 ? "text-bg-danger" : "text-bg-light")}>{active >= 3 ? "Suspendido · " : ""}{active} vigentes</span>
-        </h3>
-        <ul className="list-group list-group-flush">{records.map((item) => <li key={item.id} className="list-group-item d-flex align-items-center justify-content-between gap-2 flex-wrap">
-          <span className="text-break">{categories[item.categoria]} · {item.motivo}</span>
-          {item.activa ? <button type="button" className="btn btn-outline-secondary btn-sm" disabled={busy}
-            onClick={() => write("restricciones/infracciones/" + item.id + "/levantar", "PUT")}>Levantar infracción</button> : <span className="small text-muted">Levantada</span>}
-        </li>)}</ul>
-      </section>;
-    })}
+    {items?.length > 0 && <div className="table-responsive">
+      <table className="table table-hover align-middle mb-0">
+        <thead className="table-light"><tr>
+          <th scope="col">Usuario</th><th scope="col">Infracción</th>
+          <th scope="col">Estado</th><th scope="col">Acción</th>
+        </tr></thead>
+        {[...grouped].map(([id, records]) => {
+          const active = records.filter((item) => item.activa).length;
+          const account = users.find((user) => Number(user.id) === Number(id));
+          return <tbody key={id}>{records.map((item, index) => <tr key={item.id}>
+            {index === 0 && <th scope="rowgroup" rowSpan={records.length}>
+              <span className="d-block"><i className="fa-solid fa-circle-user text-primary me-2" aria-hidden="true" />{account ? [account.nombre, account.apellidos].filter(Boolean).join(" ") : "Usuario #" + id}</span>
+              <span className={"badge mt-2 " + (active >= 3 ? "text-bg-danger" : "text-bg-light")}>
+                {active >= 3 && <><i className="fa-solid fa-ban me-1" aria-hidden="true" />Arriendo suspendido · </>}{active} {active === 1 ? "vigente" : "vigentes"}
+              </span>
+            </th>}
+            <td className="text-break">
+              <strong><i className="fa-solid fa-triangle-exclamation me-2" aria-hidden="true" />{categories[item.categoria] || item.categoria}</strong>
+              <div className="text-muted">{item.motivo}</div>
+            </td>
+            <td><span className={"badge " + (item.activa ? "text-bg-warning" : "text-bg-light")}>{item.activa ? "Vigente" : "Levantada"}</span></td>
+            <td>{item.activa && <button type="button" className="btn btn-outline-secondary btn-sm" disabled={busy}
+              onClick={() => write("restricciones/infracciones/" + item.id + "/levantar", "PUT")}>Levantar infracción</button>}</td>
+          </tr>)}</tbody>;
+        })}
+      </table>
+    </div>}
   </section>;
 }
