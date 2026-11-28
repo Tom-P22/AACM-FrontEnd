@@ -144,3 +144,41 @@
         transition: none;
     }
 }
+
+/* ==========================================================================
+   MEJORAS VISUALES DE TARJETAS DEL CATALOGO
+   ========================================================================== */
+
+.product-card {
+    transition: transform 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+.product-card .card-body {
+    padding: 1.25rem;
+}
+
+.product-card .card-title {
+    line-height: 1.4;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .product-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12) !important;
+    }
+}
+
+.product-card:focus-within {
+    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.2) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .product-card {
+        transition: none;
+    }
+
+    .product-card:hover {
+        transform: none;
+    }
+}
