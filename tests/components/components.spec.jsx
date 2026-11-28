@@ -11,6 +11,7 @@ import ContentEditor from "../../src/components/admin/ContentEditor.jsx";
 import Contacto from "../../src/pages/Contacto.jsx";
 import Perfil from "../../src/pages/Perfil.jsx";
 import Blogs from "../../src/pages/Blogs.jsx";
+import Home from "../../src/pages/Home.jsx";
 import { RequestList } from "../../src/pages/Solicitudes.jsx";
 import { hasPermission } from "../../src/utils/permissions.js";
 
@@ -220,4 +221,13 @@ it("reúne solicitudes e incidentes con el mismo número en la misma bandeja", a
     expect(await screen.findByRole("button", { name: /Consulta de contacto #2/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Incidente de cancha #2/ })).toBeInTheDocument();
   } finally { vi.unstubAllGlobals(); }
+});
+
+it("muestra en Inicio las canchas del catálogo municipal con su tarifa", () => {
+  mocks.content = { news: [], catalog: {}, products: [{ id: 1, nombre: "Cancha antigua de demo" }],
+    catalogProducts: [{ id: "cancha-5", nombre: "Cancha municipal", categoria: "Canchas", precio: 15000, imagen: "/img/Cancha.jpg" }] };
+  renderPage(<Home />);
+  expect(screen.getByRole("heading", { name: "Cancha municipal" })).toBeInTheDocument();
+  expect(screen.queryByText("Cancha antigua de demo")).toBeNull();
+  expect(screen.getByText(/15.000/)).toBeInTheDocument();
 });

@@ -202,6 +202,7 @@ export function RequestList({ token, userId, admin = false, created }) {
   const [record, setRecord] = useState(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
+  const [retry, setRetry] = useState(0);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -213,10 +214,13 @@ export function RequestList({ token, userId, admin = false, created }) {
       const support = tickets.status === "fulfilled" ? tickets.value.filter((ticket) => Number.isInteger(ticket.idTicket)).map((ticket) => ticketView(ticket)) : [];
       const cases = requests.status === "fulfilled" ? requests.value : [];
       setItems([...cases, ...support].sort((left, right) => (right.creada || "").localeCompare(left.creada || "")));
-      setError(requests.status === "rejected" || tickets.status === "rejected" ? "Una de las bandejas no está disponible." : "");
+      const failures = [[requests, "Solicitudes"], [tickets, "Incidentes"]]
+        .filter(([result]) => result.status === "rejected")
+        .map(([result, label]) => label + " · " + result.reason.message);
+      setError(failures.join(" "));
     });
     return () => { active = false; };
-  }, [admin, token, created, userId]);
+  }, [admin, token, created, userId, retry]);
   useEffect(() => {
     if (selection === null) return;
     let active = true;
@@ -234,7 +238,7 @@ export function RequestList({ token, userId, admin = false, created }) {
   const sync = (updated) => setItems((previous) => previous?.map((item) => listKey(item) === listKey(updated) ? { ...item, ...updated } : item));
 
   return <>
-    {error && <p className="alert alert-danger" role="alert">{error}</p>}
+    {error && <div className="alert alert-warning" role="alert">{error} <button type="button" className="btn btn-link p-0 ms-2" onClick={() => setRetry((value) => value + 1)}>Reintentar</button></div>}
     {!items && !error && <p role="status">Cargando solicitudes.</p>}
     {items?.length === 0 && !admin && <p className="text-muted">Todavía no hay solicitudes.</p>}
     {admin && <div className="row g-3 mb-3">

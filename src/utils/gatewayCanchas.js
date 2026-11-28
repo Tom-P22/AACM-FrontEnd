@@ -1,3 +1,5 @@
+import { municipalRequest } from "./gatewayMunicipal.js";
+
 export async function listActiveCourts(signal, request = fetch) {
   let response;
   try {
@@ -19,18 +21,8 @@ export async function listActiveCourts(signal, request = fetch) {
   return courts.filter((court) => court?.activo === true);
 }
 
-async function adminCourts(token, path = "", method = "GET", data) {
-  const response = await fetch("/api/v1/canchas" + path, {
-    method,
-    headers: { Authorization: "Bearer " + token, ...(data && { "Content-Type": "application/json" }) },
-    ...(data && { body: JSON.stringify(data) }),
-  });
-  if (response.status === 204) return;
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-    throw new Error(error?.detail || error?.message || "No se pudo completar la operación de canchas.");
-  }
-  return response.json();
+function adminCourts(token, path = "", method = "GET", body) {
+  return municipalRequest(token, "canchas" + path, { method, body });
 }
 
 export const listManagedCourts = (token) => adminCourts(token);

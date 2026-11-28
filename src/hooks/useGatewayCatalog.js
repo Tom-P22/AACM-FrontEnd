@@ -2,8 +2,6 @@ import { useEffect, useState } from "react";
 import { listActiveCourts } from "../utils/gatewayCanchas.js";
 import { listEquipment } from "../utils/gatewayInventario";
 import { getWebpayAmount } from "../utils/gatewayWebpay";
-import { INITIAL_PRODUCTS } from "../data/products";
-import { capacity } from "../utils/inventory";
 
 const courtImages = {
   PASTO_NATURAL: "/img/TallerFutbol.jpg",
@@ -87,25 +85,16 @@ export function useGatewayCatalog(usesBackend, localProducts) {
         if (!controller.signal.aborted) setEquipment({ items, loading: false, error: "" });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setEquipment({ items: [], loading: false, error: "El inventario municipal no está disponible. Los implementos que se muestran son de referencia." });
+        if (!controller.signal.aborted) setEquipment({ items: [], loading: false, error: "El inventario municipal no está disponible." });
       });
     return () => controller.abort();
   }, [usesBackend, catalogAttempt]);
 
-  const managed = localProducts.filter((product) => {
-    const initial = INITIAL_PRODUCTS.find((item) => item.id === product.id);
-    return !initial || product.active === false || capacity(initial) !== product.stock ||
-      ["nombre", "categoria", "precio", "descripcion", "imagen"].some((key) => initial[key] !== product[key]);
-  });
   const sameName = (left, right) => left.nombre.toLowerCase() === right.nombre.toLowerCase();
   const equipmentProducts = equipment.items.map((item) => equipmentProduct(item, localProducts));
   const products = usesBackend ? [
     ...catalog.courts.map((court) => courtProduct(court, webpayAmount, localProducts)),
     ...equipmentProducts,
-    ...managed.filter((product) => !product.equipmentId && !product.courtId && !catalog.courts.some((court) => sameName(court, product)) &&
-      !equipment.items.some((item) => sameName(item, product))),
-    ...((equipment.loading || equipment.error) ? localProducts.filter((product) =>
-      product.categoria !== "Canchas" && !product.equipmentId && !managed.includes(product)) : []),
   ] : localProducts;
   const refreshCatalog = () => {
     setCatalog({ courts: [], loading: true, error: "" });

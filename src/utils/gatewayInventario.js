@@ -1,3 +1,5 @@
+import { municipalRequest } from "./gatewayMunicipal.js";
+
 export async function listEquipment(signal) {
   const response = await fetch("/api/v1/inventario/catalogo", { signal });
   if (!response.ok) throw new Error("No se pudo cargar el inventario municipal.");
@@ -8,19 +10,8 @@ export async function listEquipment(signal) {
   return equipment;
 }
 
-const catalogPath = "/api/v1/inventario/catalogo";
-
-async function adminRequest(token, path, method = "GET", data) {
-  const response = await fetch(catalogPath + path, {
-    method,
-    headers: { Authorization: "Bearer " + token, ...(data && { "Content-Type": "application/json" }) },
-    ...(data && { body: JSON.stringify(data) }),
-  });
-  if (!response.ok) {
-    const detail = await response.json().catch(() => null);
-    throw new Error(detail?.detail || detail?.message || "No se pudo guardar o consultar el inventario municipal.");
-  }
-  return response.json();
+function adminRequest(token, path, method = "GET", body) {
+  return municipalRequest(token, "inventario/catalogo" + path, { method, body });
 }
 
 export const listManagedEquipment = (token) => adminRequest(token, "/administracion");

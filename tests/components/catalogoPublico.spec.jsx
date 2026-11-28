@@ -62,7 +62,7 @@ it("mantiene el catálogo original y abre un detalle de solo lectura para visita
 
   expect(screen.getByRole("heading", { name: /Catálogo de Canchas y Artículos Deportivos/ })).toBeInTheDocument();
   expect(screen.getByRole("combobox", { name: "Filtrar por categoría" })).toBeInTheDocument();
-  expect(screen.getByRole("img", { name: "Set de Petos Deportivos (10 unid.)" })).toBeInTheDocument();
+  expect(await screen.findByRole("img", { name: "Set de Petos Deportivos (10 unid.)" })).toBeInTheDocument();
   expect(await screen.findByText("Stock disponible: 4")).toBeInTheDocument();
   const court = (await screen.findByRole("heading", { name: "Cancha Central" })).closest(".card");
   expect(screen.getByRole("img", { name: "Cancha Central" })).toHaveAttribute("src", "/img/CanchaSintetica.jpg");
