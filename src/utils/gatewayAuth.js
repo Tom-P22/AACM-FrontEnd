@@ -10,6 +10,13 @@ export function createGatewayAuth(storage, request = fetch) {
       throw new Error("No se pudo conectar con el Gateway. Intenta nuevamente.");
     }
     if (!response.ok) {
+      if (path === "/api/v1/usuarios") {
+        const messages = {
+          400: "Revisa el RUT, el correo y los demás datos del registro.",
+          409: "El RUT o el correo ya está registrado.",
+        };
+        throw new Error(messages[response.status] || "No se pudo crear la cuenta. Intenta nuevamente.");
+      }
       const message = response.status === 401 && path === "/api/v1/auth/login"
         ? "Correo o contraseña incorrectos."
         : "No se pudo completar el inicio de sesión. Intenta nuevamente.";
@@ -52,6 +59,22 @@ export function createGatewayAuth(storage, request = fetch) {
         storage.removeItem(SESSION_KEY);
         return emptySession;
       }
+    },
+    async register({ run, nombre, apellidos, correo, password }) {
+      const email = correo.trim().toLowerCase();
+      await api("/api/v1/usuarios", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rut: run,
+          nombre: [nombre, apellidos].filter(Boolean).join(" "),
+          email,
+          password,
+          tipoUsuario: "PERSONA_NATURAL",
+          rolUsuario: "USER",
+        }),
+      });
+      return emptySession;
     },
     async login(correo, password) {
       const email = correo.trim().toLowerCase();

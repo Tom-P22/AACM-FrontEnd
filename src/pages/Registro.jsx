@@ -28,7 +28,7 @@ function Registro() {
   const [errors, setErrors] = useState({});
   const [errorGeneral, setErrorGeneral] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const { register, isAuthenticated } = useAuth();
+  const { register, isAuthenticated, usesBackend } = useAuth();
   const navigate = useNavigate();
 
   const comunas = form.region ? REGIONES_COMUNAS[form.region] || [] : [];
@@ -77,22 +77,22 @@ function Registro() {
     // Correo
     if (!form.correo.trim()) {
       e.correo = "El correo es obligatorio";
-    } else if (!validarCorreo(form.correo)) {
+    } else if (usesBackend ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.correo.trim()) : !validarCorreo(form.correo)) {
       e.correo =
-        "Solo se permiten correos @gmail.com, @admin.com o @duoc.cl";
+        usesBackend ? "Ingresa un correo válido." : "Solo se permiten correos @gmail.com, @admin.com o @duoc.cl";
     }
 
     // Fecha de nacimiento
-    if (!form.fechaNac) {
+    if (!usesBackend && !form.fechaNac) {
       e.fechaNac = "La fecha de nacimiento es obligatoria";
-    } else if (!validarMayorDeEdad(form.fechaNac)) {
+    } else if (!usesBackend && !validarMayorDeEdad(form.fechaNac)) {
       e.fechaNac = "Debes tener al menos 18 años";
     }
 
     // Región / comuna / dirección
-    if (!form.region) e.region = "Selecciona una región";
-    if (!form.comuna) e.comuna = "Selecciona una comuna";
-    if (!form.direccion.trim()) e.direccion = "La dirección es obligatoria";
+    if (!usesBackend && !form.region) e.region = "Selecciona una región";
+    if (!usesBackend && !form.comuna) e.comuna = "Selecciona una comuna";
+    if (!usesBackend && !form.direccion.trim()) e.direccion = "La dirección es obligatoria";
 
     // Contraseña
     if (!form.password) {
@@ -129,7 +129,7 @@ function Registro() {
     const result = await register(datos);
     setSubmitting(false);
     if (result.success) {
-      navigate("/perfil", { replace: true });
+      navigate(usesBackend ? "/login" : "/perfil", { replace: true, state: usesBackend ? { registered: true } : null });
     } else {
       // Correo o RUT duplicado
       setErrorGeneral(result.message);
@@ -230,6 +230,7 @@ function Registro() {
               </small>
             </div>
 
+            {!usesBackend && <>
             {/* Fecha nacimiento */}
             <div className="col-md-6">
               <label htmlFor="registro-fechaNac" className="form-label fw-semibold">
@@ -320,6 +321,7 @@ function Registro() {
               )}
             </div>
 
+            </>}
             {/* Password */}
             <div className="col-md-6">
               <label htmlFor="registro-password" className="form-label fw-semibold">Contraseña *</label>

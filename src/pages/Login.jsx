@@ -44,6 +44,7 @@ function Login() {
           </p>
         </div>
 
+        {state?.registered && <div className="alert alert-success" role="status">Cuenta creada. Ya puedes iniciar sesión.</div>}
         {error && <div className="alert alert-danger" role="alert">{error}</div>}
         <form id="form-login" onSubmit={handleSubmit}>
           <div className="mb-3">
@@ -100,12 +101,12 @@ function Login() {
           </div>)}</div>
         </details>}
 
-        {!usesBackend && <div className="text-center mt-3 small">
+        <div className="text-center mt-3 small">
           ¿No tienes cuenta?{" "}
           <Link to="/registro" className="text-primary fw-bold">
             Regístrate aquí
           </Link>
-        </div>}
+        </div>
       </div>
     </div>
   );

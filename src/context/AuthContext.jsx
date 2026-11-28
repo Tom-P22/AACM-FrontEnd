@@ -51,7 +51,7 @@ export function AuthProvider({ children }) {
 
   const value = {
     ...state, loading, usesBackend,
-    register: usesBackend ? undefined : (data) => run(() => auth.register(data)),
+    register: (data) => run(() => auth.register(data)),
     login: (correo, password) => run(() => auth.login(correo, password)),
     updateProfile: usesBackend ? undefined : (data) => run(() => auth.updateProfile(state.user?.id, data)),
     logout,
