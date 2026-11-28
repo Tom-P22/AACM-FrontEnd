@@ -4,11 +4,12 @@ import { INITIAL_PRODUCTS } from "../data/products.js";
 import { INITIAL_NEWS } from "../data/news.js";
 import { createContentStore } from "../utils/content.js";
 import { browserStorage } from "../utils/storage.js";
+import { useGatewayCatalog } from "../hooks/useGatewayCatalog";
 
 const ContentContext = createContext();
 
 export function ContentProvider({ children }) {
-  const { user } = useAuth();
+  const { user, usesBackend } = useAuth();
   const [store] = useState(() => createContentStore(browserStorage));
   const [state, setState] = useState(() => {
     try { return { ...store.load(), error: "" }; }
@@ -27,9 +28,11 @@ export function ContentProvider({ children }) {
     try { setState({ ...operation(), error: "" }); return { success: true }; }
     catch (error) { return { success: false, message: error.message }; }
   };
+  const gatewayCatalog = useGatewayCatalog(usesBackend, state.products);
 
   return <ContentContext.Provider value={{
     products: state.products, news: state.news, store,
+    ...gatewayCatalog,
     saveProduct: (data) => execute(() => store.saveProduct(user, data)),
     saveNews: (data) => execute(() => store.saveNews(user, data)),
     toggleProduct: (id) => execute(() => store.toggleProduct(user, id)),

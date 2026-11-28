@@ -52,7 +52,7 @@ export function reconcileItems(items, products) {
   });
 }
 
-export function createCartStore(storage, getProducts = () => INITIAL_PRODUCTS) {
+export function createCartStore(storage, getProducts = () => INITIAL_PRODUCTS, { deferGatewayProducts = false } = {}) {
   const load = () => {
     const saved = readJson(storage, CART_KEY, emptyCart());
     if (!saved || typeof saved !== "object" || typeof saved.date !== "string" || typeof saved.time !== "string") {
@@ -62,24 +62,33 @@ export function createCartStore(storage, getProducts = () => INITIAL_PRODUCTS) {
     if (!Array.isArray(saved.items)) throw new Error("El carrito guardado no tiene un formato válido.");
     // Retirar productos archivados sin romper el carrito ni el historial de reservas.
     const available = saved.items.filter((item) => !products.some((product) => product.id === item?.id && product.active === false));
-    const adjusted = available.map((item) => {
+    const deferred = deferGatewayProducts ? available.filter((item) =>
+      /^(cancha|implemento)-\d+$/.test(item?.id) && Number.isInteger(item.quantity) && item.quantity > 0 &&
+      !products.some((product) => product.id === item.id)) : [];
+    const adjusted = available.filter((item) => !deferred.includes(item)).map((item) => {
       const product = catalogProduct(item?.id, products);
       if (!Number.isInteger(item.quantity) || item.quantity < 1) throw new Error("El carrito contiene una cantidad inválida.");
       return { ...item, quantity: Math.min(item.quantity, capacity(product)) };
     }).filter((item) => item.quantity > 0);
-    return { items: normalizeItems(adjusted, products), coupon: saved.coupon === VALID_COUPON ? VALID_COUPON : "", date: saved.date, time: saved.time };
+    return { items: [...normalizeItems(adjusted, products), ...deferred], coupon: saved.coupon === VALID_COUPON ? VALID_COUPON : "", date: saved.date, time: saved.time };
   };
   const save = (next) => {
     writeJson(storage, CART_KEY, { ...next, items: next.items.map(({ id, quantity }) => ({ id, quantity })) });
     return next;
   };
+  const setQuantity = (id, quantity, prev = load()) => {
+    const products = getProducts();
+    if (quantity === 0 && deferGatewayProducts) return save({ ...prev, items: prev.items.filter((item) => item.id !== id) });
+    const unknown = prev.items.filter((item) => !products.some((product) => product.id === item.id));
+    return save({ ...prev, items: [...changeQuantity(reconcileItems(prev.items, products), id, quantity, products), ...unknown] });
+  };
   return {
     load,
-    setQuantity(id, quantity) { const prev = load(); return save({ ...prev, items: changeQuantity(prev.items, id, quantity, getProducts()) }); },
+    setQuantity,
     add(id) {
       const prev = load();
       const quantity = (prev.items.find((item) => item.id === id)?.quantity || 0) + 1;
-      return save({ ...prev, items: changeQuantity(prev.items, id, quantity, getProducts()) });
+      return setQuantity(id, quantity, prev);
     },
     clear() { return save(emptyCart()); },
     applyCoupon(code) {

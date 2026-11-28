@@ -28,7 +28,15 @@ docker compose up -d --build mysql eureka-server ms-usuarios ms-auth ms-canchas 
 
 Desde `AACM-FrontEnd-main`, ejecuta `npm ci` y `npm run dev:api`. Abre la URL que muestra Vite y entra con una cuenta activa de la base de datos, como la que usaste en Postman. Vite reenvía `/api` al Gateway local en el puerto 8080.
 
-Este modo usa el backend para iniciar sesión y consultar el perfil. El catálogo de canchas activas en `/productos` se puede consultar sin cuenta. El registro, la edición del perfil y el flujo de reservas se pueden probar en el modo demo.
+El modo API usa el backend para el registro, el login, la consulta de perfil y las reservas. El catálogo de canchas activas en `/productos` es público. Con `npm run demo` se puede probar la edición de perfil con datos locales.
+
+## Webpay de integración
+
+En el `.env` del backend, configura `WEBPAY_TEST_COMMERCE_CODE` y `WEBPAY_TEST_API_KEY` con las credenciales de integración de Webpay Plus. Define `WEBPAY_TEST_ORIGIN` con la URL que abrirás en el navegador, por ejemplo `http://127.0.0.1:5173`, sin barra final. `WEBPAY_TEST_AMOUNT` fija la tarifa de prueba en pesos chilenos y por defecto es `15000`.
+
+Reconstruye `gateway`, `ms-reservas` y `ms-pagos`. Abre el catálogo en modo API, inicia sesión, reserva un bloque y elige **Pagar con Webpay de prueba** en «Mis reservas». El navegador vuelve a AACM por la ruta `/api/v1/pagos/webpay/retorno`. Esa ruta debe llegar al Gateway desde el mismo origen que sirve React. Si usas el túnel a EC2, inicia Vite con `AACM_GATEWAY_URL=http://127.0.0.1:18080` y usa como origen el puerto que muestra Vite.
+
+Para servir los archivos compilados en modo API, ejecuta `npm run build:api` y configura el servidor web para reenviar `/api` al Gateway y servir `index.html` en las rutas de React.
 
 ## Cuentas disponibles
 

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { createBooking, listAvailableHours } from "../utils/gatewayReservas";
 import { localDate } from "../utils/reservations";
 
-export default function GatewayBookingForm({ courtId, userId, token, initialDate, initialHour, now }) {
+export default function GatewayBookingForm({ courtId, userId, token, initialDate, initialHour, now, onScheduleChange }) {
   const navigate = useNavigate();
   const [date, setDate] = useState(initialDate || localDate(now));
   const [hour, setHour] = useState(initialHour || "");
@@ -57,11 +57,15 @@ export default function GatewayBookingForm({ courtId, userId, token, initialDate
               setDate(event.target.value);
               setHour("");
               setError("");
+              onScheduleChange?.(event.target.value, "");
             }} />
           </div>
           <div className="col-sm-6">
             <label htmlFor="reserva-hora" className="form-label">Hora de inicio</label>
-            <select id="reserva-hora" className="form-select" value={hours.includes(hour) ? hour : ""} disabled={!hours.length} onChange={(event) => setHour(event.target.value)} required>
+            <select id="reserva-hora" className="form-select" value={hours.includes(hour) ? hour : ""} disabled={!hours.length} onChange={(event) => {
+              setHour(event.target.value);
+              onScheduleChange?.(date, event.target.value);
+            }} required>
               <option value="">Selecciona una hora</option>
               {hours.map((value) => <option key={value}>{value}</option>)}
             </select>

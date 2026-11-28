@@ -46,7 +46,7 @@ function Header() {
             </li>
             <li className="nav-item">
               <NavLink className="nav-link" to="/productos">
-                <i className="fa-solid fa-volleyball me-1"></i> Canchas e Equipamiento
+                  <i className="fa-solid fa-volleyball me-1"></i> Canchas y equipamiento
               </NavLink>
             </li>
             <li className="nav-item">

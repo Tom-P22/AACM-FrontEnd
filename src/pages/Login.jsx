@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { EXAMPLE_ACCOUNTS } from "../data/accounts.js";
 import { hasPermission, roleLabel } from "../utils/permissions.js";
+import { isWebpayOrder } from "../utils/gatewayWebpay";
 
 function Login() {
   const { login, user, usesBackend } = useAuth();
@@ -14,6 +15,7 @@ function Login() {
   const [submitting, setSubmitting] = useState(false);
 
   const destination = (account) => {
+    if (usesBackend && isWebpayOrder(state?.webpayOrder)) return `/mis-reservas?webpay=${state.webpayOrder}`;
     if (state?.returnToCatalog === true) return "/productos";
     return hasPermission(account, "admin:access") ? "/admin" : "/perfil";
   };

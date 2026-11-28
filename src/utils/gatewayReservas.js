@@ -36,18 +36,26 @@ export async function listAvailableHours(courtId, date, token, signal) {
   return hours.map((hour) => hour.slice(0, 5));
 }
 
-export function createBooking({ courtId, userId, date, hour }, token) {
+function bookingDetails({ courtId, userId, date, hour, coupon }) {
+  const [year, month, day] = date.split("-");
   const endHour = String(Number(hour.slice(0, 2)) + 1).padStart(2, "0");
-  return api(reservas, token, {
-    method: "POST",
-    body: {
+  return {
       idCancha: courtId,
       idUsuario: userId,
-      fechaReserva: date,
-      horaInicio: hour,
-      horaFin: `${endHour}:00`,
-    },
-  });
+      fechaReserva: `${day}-${month}-${year}`,
+      horaInicio: `${hour}:00`,
+      horaFin: `${endHour}:00:00`,
+      ...(coupon && { cupon: coupon }),
+  };
+}
+
+export function createBooking(details, token) {
+  return api(reservas, token, { method: "POST", body: bookingDetails(details) });
+}
+
+export function createCartBookings(details, token) {
+  if (details.length === 1 && !details[0].coupon) return createBooking(details[0], token);
+  return api(`${reservas}/carrito`, token, { method: "POST", body: { reservas: details.map(bookingDetails) } });
 }
 
 export function listBookings(userId, token, signal) {

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthContext";
 import { createReservationStore } from "../utils/reservations.js";
 import { browserStorage } from "../utils/storage.js";
@@ -15,8 +15,8 @@ function readState(store) {
 
 export function ReservationProvider({ children }) {
   const { user } = useAuth();
-  const { store: contentStore } = useContent();
-  const [store] = useState(() => createReservationStore(browserStorage, { getProducts: () => contentStore.load().products }));
+  const { cartProducts } = useContent();
+  const store = useMemo(() => createReservationStore(browserStorage, { getProducts: () => cartProducts }), [cartProducts]);
   const [state, setState] = useState(() => readState(store));
 
   useEffect(() => {
