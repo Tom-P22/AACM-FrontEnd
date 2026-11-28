@@ -15,12 +15,26 @@
    ========================================================================== */
 
 .hero-banner {
+    background-image: linear-gradient(
+        135deg,
+        rgba(8, 24, 48, 0.85),
+        rgba(8, 24, 48, 0.55)
+    ), url('/img/CanchaSintetica.jpg');
 
-    background-image: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)), 
-                      url('/img/CanchaSintetica.jpg');
     background-size: cover;
     background-position: center;
     border-bottom: 4px solid #0d6efd;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.hero-banner h1 {
+    letter-spacing: -0.025em;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.hero-banner p {
+    line-height: 1.6;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 /* ==========================================================================
