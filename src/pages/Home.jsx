@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useContent } from "../context/ContentContext";
+import { useContent } from "../context/catalogContext.js";
 import BlogCard from "../components/blogs/BlogCard";
 import { formatCLP } from "../utils/format";
 import { publishedNews } from "../utils/content";

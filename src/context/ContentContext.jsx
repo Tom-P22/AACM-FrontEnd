@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
 import { INITIAL_PRODUCTS } from "../data/products.js";
 import { INITIAL_NEWS } from "../data/news.js";
@@ -6,7 +6,7 @@ import { createContentStore } from "../utils/content.js";
 import { browserStorage } from "../utils/storage.js";
 import { useGatewayCatalog } from "../hooks/useGatewayCatalog";
 
-const ContentContext = createContext();
+import { ContentContext } from "./catalogContext.js";
 
 export function ContentProvider({ children }) {
   const { user, usesBackend } = useAuth();
@@ -42,11 +42,4 @@ export function ContentProvider({ children }) {
     {state.error && <div className="alert alert-warning m-3" role="alert">{state.error}</div>}
     {children}
   </ContentContext.Provider>;
-}
-
-// eslint-disable-next-line react/only-export-components
-export function useContent() {
-  const context = useContext(ContentContext);
-  if (!context) throw new Error("useContent debe usarse dentro de ContentProvider");
-  return context;
 }

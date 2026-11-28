@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useContent } from "../context/ContentContext";
+import { useContent } from "../context/catalogContext.js";
 import { formatCLP } from "../utils/format";
 import { useCart } from "../context/CartContext";
 import { capacity } from "../utils/cart.js";

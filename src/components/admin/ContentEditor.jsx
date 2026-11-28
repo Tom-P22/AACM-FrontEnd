@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useContent } from "../../context/ContentContext";
+import { useContent } from "../../context/catalogContext.js";
 import { IMAGE_OPTIONS, NEWS_CATEGORIES } from "../../data/news.js";
 import { PRODUCT_CATEGORIES } from "../../utils/content.js";
 import { localDate } from "../../utils/reservations.js";

@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState } from "react";
 import { calculateTotals, createCartStore, emptyCart, reconcileItems } from "../utils/cart.js";
 import { browserStorage } from "../utils/storage.js";
-import { useContent } from "./ContentContext";
+import { useContent } from "./catalogContext.js";
 import { useAuth } from "./AuthContext";
 
 const CartContext = createContext();

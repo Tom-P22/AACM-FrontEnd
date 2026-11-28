@@ -16,7 +16,7 @@ import { hasPermission } from "../../src/utils/permissions.js";
 // Los componentes y sus estados son reales; los contextos aíslan la persistencia.
 const mocks = vi.hoisted(() => ({ auth: {}, content: {}, reservations: {} }));
 vi.mock("../../src/context/AuthContext.jsx", () => ({ useAuth: () => mocks.auth }));
-vi.mock("../../src/context/ContentContext.jsx", () => ({ useContent: () => mocks.content }));
+vi.mock("../../src/context/catalogContext.js", () => ({ useContent: () => mocks.content }));
 vi.mock("../../src/context/ReservationContext.jsx", () => ({ useReservations: () => mocks.reservations }));
 
 const renderPage = (element) => render(element, { wrapper: MemoryRouter });

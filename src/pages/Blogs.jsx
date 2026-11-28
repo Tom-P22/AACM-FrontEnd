@@ -1,4 +1,4 @@
-import { useContent } from "../context/ContentContext";
+import { useContent } from "../context/catalogContext.js";
 import BlogCard from "../components/blogs/BlogCard";
 import QuickCreate from "../components/QuickCreate";
 import { useState } from "react";

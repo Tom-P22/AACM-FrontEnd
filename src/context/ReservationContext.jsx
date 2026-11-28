@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthContext";
 import { createReservationStore } from "../utils/reservations.js";
 import { browserStorage } from "../utils/storage.js";
-import { useContent } from "./ContentContext";
+import { useContent } from "./catalogContext.js";
 
 const ReservationContext = createContext();
 

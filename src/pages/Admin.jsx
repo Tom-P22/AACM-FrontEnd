@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useContent } from "../context/ContentContext";
+import { useContent } from "../context/catalogContext.js";
 import { useReservations } from "../context/ReservationContext";
 import Header from "../components/layout/Header";
 import Footer from "../components/layout/Footer";

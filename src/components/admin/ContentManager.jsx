@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useContent } from "../../context/ContentContext";
+import { useContent } from "../../context/catalogContext.js";
 import ContentEditor from "./ContentEditor";
 import { formatCLP } from "../../utils/format.js";
 import { matchesQuery } from "../../utils/filters.js";
