@@ -210,3 +210,14 @@ it("filtra las solicitudes municipales por estado y contenido", async () => {
     expect(screen.getByText("No hay solicitudes que coincidan con los filtros.")).toBeInTheDocument();
   } finally { vi.unstubAllGlobals(); }
 });
+
+it("reúne solicitudes e incidentes con el mismo número en la misma bandeja", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url) => url.includes("/soporte/")
+    ? Response.json([{ idTicket: 2, idUsuario: 7, idCancha: 1, tipoIncidente: "ILUMINACION", descripcion: "Luz apagada", estado: "ABIERTO" }])
+    : Response.json([{ id: 2, tipo: "CONTACTO", estado: "PENDIENTE", nombre: "Vecino" }])));
+  try {
+    renderPage(<RequestList token="demo" userId={7} />);
+    expect(await screen.findByRole("button", { name: /Consulta de contacto #2/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Incidente de cancha #2/ })).toBeInTheDocument();
+  } finally { vi.unstubAllGlobals(); }
+});

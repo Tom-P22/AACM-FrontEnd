@@ -11,7 +11,8 @@ import StatCard from "../components/ui/StatCard";
 import Avatar from "../components/Avatar";
 import { roleLabel } from "../utils/permissions.js";
 import ReportsPanel from "../components/admin/ReportsPanel";
-import SupportTickets from "../components/SupportTickets";
+import CourtRatings from "../components/admin/CourtRatings";
+import { InfractionsPanel } from "../components/Infractions";
 import MessagesPanel from "../components/admin/MessagesPanel";
 import { matchesQuery } from "../utils/filters.js";
 import { RequestList } from "./Solicitudes";
@@ -55,7 +56,8 @@ export default function Admin() {
     { id: "ordenes", label: "Reservas", icon: "fa-calendar-check", permission: "reservations:manage" },
     ...(usesBackend && user.role === "admin" ? [
       { id: "reportes", label: "Reportes", icon: "fa-chart-column" },
-      { id: "incidentes", label: "Incidentes", icon: "fa-screwdriver-wrench" },
+      { id: "puntajes", label: "Puntaje de canchas", icon: "fa-star" },
+      { id: "infractores", label: "Usuarios infractores", icon: "fa-user-shield", permission: "users:read" },
     ] : []),
     { id: "consultas", label: "Consultas", icon: "fa-envelope", permission: "messages:read" },
   ].filter((item) => !item.permission || can(item.permission));
@@ -105,7 +107,8 @@ export default function Admin() {
       </>}
       {activeTab === "ordenes" && can("reservations:manage") && <><h2 className="h4 fw-bold mb-4">Reservas</h2><ReservationList reservations={reservations} onCancel={handleCancel} showCustomer /></>}
       {activeTab === "reportes" && <ReportsPanel token={token} user={user} />}
-      {activeTab === "incidentes" && <SupportTickets token={token} admin />}
+      {activeTab === "puntajes" && <CourtRatings token={token} />}
+      {activeTab === "infractores" && <InfractionsPanel token={token} users={allUsers} />}
       {activeTab === "consultas" && can("messages:read") && <>
         <h2 className="h4 fw-bold mb-4">Consultas recibidas</h2>
         {usesBackend && user.role === "admin" ? <>

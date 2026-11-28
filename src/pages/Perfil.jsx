@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { REGIONES_COMUNAS } from "../data/products";
+import { ProfileInfractions } from "../components/Infractions";
 import Avatar from "../components/Avatar";
 import { DEFAULT_AVATAR, MAX_AVATAR_BYTES } from "../utils/avatar.js";
 import { roleLabel } from "../utils/permissions.js";
@@ -96,6 +97,7 @@ function ProfileForm({ user, updateProfile, token }) {
           <span className="badge bg-primary-subtle text-primary align-self-center">{roleLabel(user.role)}</span>
           <hr />
           <ProfileBenefit token={token} />
+          {token && <ProfileInfractions token={token} />}
           <Link to="/mis-reservas" className="btn btn-outline-primary">Ver mis reservas</Link>
           {token && <Link to="/solicitudes?nueva=beneficio" className="btn btn-outline-primary mt-2">Solicitar beneficio</Link>}
         </div>

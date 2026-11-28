@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
+import CourtReviews from "../components/CourtReviews";
+import { municipalRequest } from "../utils/gatewayMunicipal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Dialog from "../components/Dialog";
 import ReservationList from "../components/ReservationList";
@@ -47,6 +49,9 @@ export default function MisReservas() {
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState("activas");
   const [message, setMessage] = useState(null);
+  const [review, setReview] = useState(null);
+  const [reviewed, setReviewed] = useState(null);
+  const [reviewError, setReviewError] = useState("");
   const [receipt, setReceipt] = useState(null);
   const [pending, setPending] = useState(null);
   const now = useNow();
@@ -62,6 +67,15 @@ export default function MisReservas() {
     });
     return () => controller.abort();
   }, [attempt, token, userId, usesBackend]);
+
+  useEffect(() => {
+    if (!token || !usesBackend || view !== "historial") return;
+    const request = new AbortController();
+    municipalRequest(token, "resenas/reservas-evaluadas", { signal: request.signal })
+      .then((ids) => { if (!request.signal.aborted) { setReviewed(ids); setReviewError(""); } })
+      .catch((error) => { if (!request.signal.aborted) setReviewError(error.message); });
+    return () => request.abort();
+  }, [token, usesBackend, view]);
 
   if (usesBackend && (isWebpayOrder(order) || order === "cancelado")) return <Navigate to={`/carrito?webpay=${order}`} replace />;
   if (!user) return <Navigate to="/login" replace />;
@@ -88,6 +102,7 @@ export default function MisReservas() {
         <button type="button" className={`btn ${view === "activas" ? "btn-primary" : "btn-outline-primary"}`} onClick={() => setView("activas")}>Activas</button>
         <button type="button" className={`btn ${view === "historial" ? "btn-primary" : "btn-outline-primary"}`} onClick={() => setView("historial")}>Historial</button>
       </div>
+      {view === "historial" && reviewError && <p className="text-muted">No se pudo consultar qué reservas ya evaluaste.</p>}
       {result.loading && <p role="status">Cargando reservas.</p>}
       {result.error && <p className="alert alert-warning" role="alert">{result.error} <button type="button" className="btn btn-link" onClick={() => setAttempt((value) => value + 1)}>Reintentar</button></p>}
       {!result.loading && !result.error && visible.length === 0 && <p className="text-muted">No hay reservas en esta vista.</p>}
@@ -102,6 +117,10 @@ export default function MisReservas() {
           <div className="d-flex gap-2 flex-wrap">
             {(booking.estadoReserva === "CONFIRMADA" || booking.montoPagado != null) &&
               <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setReceipt(booking)}>Ver comprobante</button>}
+            {view === "historial" && reviewed && booking.estadoReserva === "CONFIRMADA" &&
+              new Date(booking.fechaReserva + "T" + booking.horaFin) <= now &&
+              (reviewed.includes(booking.idReserva) ? <span className="align-self-center small text-muted">Evaluada</span>
+                : <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setReview(booking)}>Evaluar experiencia</button>)}
             {isActive(booking) && <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => setPending(booking)}>Cancelar reserva</button>}
           </div>
         </li>)}
@@ -114,6 +133,11 @@ export default function MisReservas() {
         setMessage({ success: cancelled.success, text: cancelled.success ? "Reserva cancelada." : cancelled.message });
       }} />
     </section>}
+    {review && <CourtReviews booking={review} token={token} onClose={() => setReview(null)} onSaved={(id) => {
+      setReviewed((ids) => [...(ids || []), id]);
+      setReview(null);
+      setMessage({ success: true, text: "Tu reseña quedó registrada." });
+    }} />}
     {receipt && <GatewayReceipt booking={receipt} onClose={() => setReceipt(null)} />}
     {pending && <ConfirmDialog title="Cancelar reserva" confirmLabel="Sí, cancelar" onClose={() => setPending(null)} onConfirm={() => cancel(pending)}>
       <p>El bloque quedará disponible.</p>

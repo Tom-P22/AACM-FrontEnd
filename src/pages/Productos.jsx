@@ -10,7 +10,6 @@ import { BOOKING_HOURS, availableQuantity, localDate } from "../utils/reservatio
 import { useNow } from "../hooks/useNow";
 import QuickCreate from "../components/QuickCreate";
 import { matchesQuery } from "../utils/filters.js";
-import CourtReviews from "../components/CourtReviews";
 import GatewayBookingForm from "../components/GatewayBookingForm";
 import { listAvailableHours } from "../utils/gatewayReservas";
 
@@ -260,7 +259,6 @@ export default function Productos() {
                   </div>
                 </div>
               </div>
-              {usesBackend && token && selectedProduct.courtId && <div className="px-3 pb-3"><CourtReviews key={selectedProduct.courtId} token={token} courtId={selectedProduct.courtId} /></div>}
                 <div className="modal-footer justify-content-between">
                 {canEditReservation && getItemQuantity(selectedProduct.id) > 0 ? (
                   <button

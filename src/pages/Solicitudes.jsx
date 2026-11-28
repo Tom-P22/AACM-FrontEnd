@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
+import GatewayContactForm from "../components/GatewayContactForm";
+import { municipalRequest } from "../utils/gatewayMunicipal";
 import Dialog from "../components/Dialog";
 import ImageUpload from "../components/ImageUpload";
 import { useAuth } from "../context/AuthContext";
@@ -45,7 +47,7 @@ function NewRequest({ token, user, benefit, onCreated, onClose }) {
         <label htmlFor="solicitud-tipo" className="form-label">Tipo de solicitud</label>
         <select id="solicitud-tipo" className="form-select mb-3" value={type} onChange={(event) => setType(event.target.value)} required>
           <option value="">Selecciona un tipo</option>
-          {Object.entries(tipos).filter(([id]) => !benefitTypes.includes(id)).map(([id, name]) =>
+          {Object.entries(tipos).filter(([id]) => id !== "INCIDENTE" && !benefitTypes.includes(id)).map(([id, name]) =>
             <option key={id} value={id}>{name}</option>)}
           <optgroup label="Solicitar beneficio">
             {benefitTypes.filter((id) => id !== "TERCERA_EDAD" || eligible).map((id) =>
@@ -117,7 +119,7 @@ function TicketConversation({ detail, admin, onUpdate, onRevision, onRefresh }) 
       }}>
         <label htmlFor="ticket-texto" className="form-label">Responder</label>
         <textarea id="ticket-texto" rows={2} className="form-control mb-2" value={text} onChange={(event) => setText(event.target.value)} maxLength={2000} required />
-        <ImageUpload label="Adjuntar foto (opcional)" value={photo} onChange={setPhoto} onBusyChange={setReading} />
+        {!detail.soporte && <ImageUpload label="Adjuntar foto (opcional)" value={photo} onChange={setPhoto} onBusyChange={setReading} />}
         <div className="d-flex align-items-center gap-2 flex-wrap mt-3">
           <button type="submit" className="btn btn-primary" disabled={busy || reading || !text.trim()}>Enviar mensaje</button>
           {admin && <button type="button" className="btn btn-outline-primary" onClick={() => setReview(!review)} aria-expanded={review}>Gestionar estado</button>}
@@ -135,7 +137,7 @@ function TicketConversation({ detail, admin, onUpdate, onRevision, onRefresh }) 
 
 function Revision({ detail, onSave }) {
   const benefit = benefitTypes.includes(detail.tipo);
-  const [state, setState] = useState(detail.estado);
+  const [state, setState] = useState(detail.soporte && detail.estado === "PENDIENTE" ? "EN_REVISION" : detail.estado);
   const [discount, setDiscount] = useState(detail.descuento || "");
   const [photo, setPhoto] = useState("");
   const [reading, setReading] = useState(false);
@@ -158,49 +160,78 @@ function Revision({ detail, onSave }) {
       {error && <p className="text-danger" role="alert">{error}</p>}
       <label htmlFor="revision-estado" className="form-label">Estado</label>
       <select id="revision-estado" className="form-select mb-3" value={state} onChange={(event) => setState(event.target.value)}>
-        {(benefit ? ["PENDIENTE", "EN_REVISION", "APROBADA", "RECHAZADA"] : ["PENDIENTE", "EN_REVISION", "RESPONDIDA"]).map((value) =>
+        {(detail.soporte ? ["EN_REVISION", "RESPONDIDA"] : benefit ? ["PENDIENTE", "EN_REVISION", "APROBADA", "RECHAZADA"] : ["PENDIENTE", "EN_REVISION", "RESPONDIDA"]).map((value) =>
           <option key={value} value={value}>{value === "RESPONDIDA" ? "Resuelta" : estados[value]}</option>)}
       </select>
       {state === "APROBADA" && (detail.tipo === "TERCERA_EDAD" ? <p>Descuento de tercera edad del 20%.</p>
         : <><label htmlFor="revision-descuento" className="form-label">Descuento (%)</label><input id="revision-descuento" type="number" min="1" max="40" className="form-control mb-3" value={discount} onChange={(event) => setDiscount(event.target.value)} required /></>)}
       <label htmlFor="revision-mensaje" className="form-label">Mensaje para el vecino</label>
-      <textarea id="revision-mensaje" name="respuesta" className="form-control mb-3" maxLength={2000} required />
-      <ImageUpload label="Adjuntar foto (opcional)" value={photo} onChange={setPhoto} onBusyChange={setReading} />
-      <label className="form-check my-3"><input className="form-check-input" type="checkbox" name="cerrar" /> Cerrar al guardar</label>
+      <textarea id="revision-mensaje" name="respuesta" className="form-control mb-3" maxLength={detail.soporte ? 255 : 2000} required />
+      {!detail.soporte && <ImageUpload label="Adjuntar foto (opcional)" value={photo} onChange={setPhoto} onBusyChange={setReading} />}
+      {!detail.soporte && <label className="form-check my-3"><input className="form-check-input" type="checkbox" name="cerrar" /> Cerrar al guardar</label>}
       <button type="submit" className="btn btn-primary" disabled={reading}>Guardar estado</button>
     </fieldset>
   </form>;
 }
 
-export function RequestList({ token, admin = false, created }) {
+function ticketView(ticket, mensajes) {
+  return {
+    id: ticket.idTicket, soporte: true, tipo: "INCIDENTE",
+    nombre: "Vecino #" + ticket.idUsuario,
+    creada: ticket.fechaCreacion,
+    cerrada: ticket.estado === "RESUELTO",
+    estado: { ABIERTO: "PENDIENTE", EN_PROCESO: "EN_REVISION", RESUELTO: "RESPONDIDA" }[ticket.estado],
+    mensaje: ticket.tipoIncidente + " · Cancha #" + ticket.idCancha + " · " + ticket.descripcion,
+    respuesta: ticket.comentariosAdmin,
+    mensajes,
+  };
+}
+
+const listKey = (item) => (item.soporte ? "soporte-" : "solicitud-") + item.id;
+
+function requestDetail(token, admin, item, suffix = "", method = "GET", body) {
+  if (!item.soporte) return solicitar(token, (admin ? "/admin/" : "/") + item.id + suffix, method, body);
+  const path = "soporte/" + (admin ? "admin/" : "") + "tickets/" + item.id + suffix;
+  return municipalRequest(token, path, { method, body: body ? { texto: body.texto } : undefined })
+    .then(({ ticket, mensajes }) => ticketView(ticket, mensajes));
+}
+
+export function RequestList({ token, userId, admin = false, created }) {
   const [items, setItems] = useState(null);
   const [selection, setSelection] = useState(null);
   const [record, setRecord] = useState(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
-  const prefix = admin ? "/admin/" : "/";
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    solicitar(token, admin ? "/admin" : "").then((data) => { if (active) setItems(data); })
-      .catch((failure) => { if (active) setError(failure.message); });
+    Promise.allSettled([
+      solicitar(token, admin ? "/admin" : ""),
+      admin || userId ? municipalRequest(token, admin ? "soporte/tickets" : "soporte/tickets/usuario/" + userId) : Promise.resolve([]),
+    ]).then(([requests, tickets]) => {
+      if (!active) return;
+      const support = tickets.status === "fulfilled" ? tickets.value.filter((ticket) => Number.isInteger(ticket.idTicket)).map((ticket) => ticketView(ticket)) : [];
+      const cases = requests.status === "fulfilled" ? requests.value : [];
+      setItems([...cases, ...support].sort((left, right) => (right.creada || "").localeCompare(left.creada || "")));
+      setError(requests.status === "rejected" || tickets.status === "rejected" ? "Una de las bandejas no está disponible." : "");
+    });
     return () => { active = false; };
-  }, [admin, token, created]);
+  }, [admin, token, created, userId]);
   useEffect(() => {
     if (selection === null) return;
     let active = true;
-    solicitar(token, prefix + selection).then((detail) => { if (active) setRecord({ id: selection, detail }); })
-      .catch((failure) => { if (active) setRecord({ id: selection, error: failure.message }); });
+    requestDetail(token, admin, selection).then((detail) => { if (active) setRecord({ selection, detail }); })
+      .catch((failure) => { if (active) setRecord({ selection, error: failure.message }); });
     return () => { active = false; };
-  }, [prefix, selection, token]);
-  const selected = record?.id === selection ? record : null;
+  }, [admin, selection, token]);
+  const selected = record?.selection === selection ? record : null;
   const statusOptions = { ...estados, PENDIENTE: "Recibidas", CERRADA: "Cerradas" };
   const visible = items?.filter((item) => !admin || (
     (!status || (item.cerrada ? "CERRADA" : item.estado) === status) &&
     matchesQuery(query, [item.id, tipos[item.tipo], item.nombre, item.correo, item.mensaje])
   ));
 
-  const sync = (updated) => setItems((previous) => previous?.map((item) => item.id === updated.id ? { ...item, ...updated } : item));
+  const sync = (updated) => setItems((previous) => previous?.map((item) => listKey(item) === listKey(updated) ? { ...item, ...updated } : item));
 
   return <>
     {error && <p className="alert alert-danger" role="alert">{error}</p>}
@@ -221,31 +252,35 @@ export function RequestList({ token, admin = false, created }) {
     </div>}
     <div className="list-group">
       {visible?.map((item) => <button type="button" className="list-group-item list-group-item-action d-flex align-items-center gap-2 flex-wrap justify-content-between py-2"
-        key={item.id} onClick={() => { setRecord(null); setSelection(item.id); }}>
+        key={listKey(item)} onClick={() => { setRecord(null); setSelection(item); }}>
         <span className="text-break">{tipos[item.tipo]} #{item.id}{admin ? " · " + item.nombre : ""}</span>
         <span className="badge text-bg-light">{item.cerrada ? "Cerrada" : estados[item.estado]}</span>
       </button>)}
     </div>
-    {selection !== null && <Dialog className="ticket-dialog" title={selected?.detail ? tipos[selected.detail.tipo] + " #" + selection : "Solicitud #" + selection}
+    {selection !== null && <Dialog className="ticket-dialog" title={selected?.detail ? tipos[selected.detail.tipo] + " #" + selection.id : "Solicitud #" + selection.id}
       onClose={() => { setSelection(null); setRecord(null); }}>
       {!selected && <p role="status">Cargando conversación.</p>}
       {selected?.error && <p className="alert alert-danger" role="alert">{selected.error}</p>}
-      {selected?.detail && <TicketConversation key={selection} detail={selected.detail} admin={admin}
+      {selected?.detail && <TicketConversation key={listKey(selection)} detail={selected.detail} admin={admin}
         onUpdate={async (path, method, body) => {
-          const detail = await solicitar(token, prefix + selection + path, method, body);
-          sync({ id: detail.id, estado: detail.estado, cerrada: detail.cerrada });
-          setRecord((current) => current?.id === selection ? { id: selection, detail } : current);
+          const detail = await requestDetail(token, admin, selection, path, method, body);
+          sync({ id: detail.id, soporte: detail.soporte, estado: detail.estado, cerrada: detail.cerrada });
+          setRecord((current) => current?.selection === selection ? { selection, detail } : current);
         }}
         onRefresh={async () => {
-          const detail = await solicitar(token, prefix + selection);
-          sync({ id: detail.id, estado: detail.estado, cerrada: detail.cerrada });
-          setRecord((current) => current?.id === selection ? { id: selection, detail } : current);
+          const detail = await requestDetail(token, admin, selection);
+          sync({ id: detail.id, soporte: detail.soporte, estado: detail.estado, cerrada: detail.cerrada });
+          setRecord((current) => current?.selection === selection ? { selection, detail } : current);
         }}
         onRevision={async (body) => {
-          const updated = await solicitar(token, "/admin/" + selection, "PUT", body);
+          const updated = selection.soporte
+            ? ticketView(await municipalRequest(token, "soporte/tickets/" + selection.id + "/resolver", {
+              method: "PUT", body: { nuevoEstado: body.estado === "RESPONDIDA" ? "RESUELTO" : "EN_PROCESO", comentariosAdmin: body.mensaje },
+            }))
+            : await solicitar(token, "/admin/" + selection.id, "PUT", body);
           sync(updated);
-          const detail = await solicitar(token, prefix + selection);
-          setRecord((current) => current?.id === selection ? { id: selection, detail } : current);
+          const detail = await requestDetail(token, admin, selection);
+          setRecord((current) => current?.selection === selection ? { selection, detail } : current);
         }} />}
     </Dialog>}
   </>;
@@ -261,11 +296,14 @@ export default function Solicitudes() {
   return <main className="container py-5">
     <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
       <h1 className="h3 fw-bold mb-0">Mis solicitudes</h1>
-      {usesBackend && <button type="button" className="btn btn-primary" onClick={() => setParams({ nueva: "consulta" })}>Nueva solicitud</button>}
+      {usesBackend && <div className="d-flex flex-wrap gap-2"><button type="button" className="btn btn-outline-primary" onClick={() => setParams({ nueva: "incidente" })}>Reportar incidente</button><button type="button" className="btn btn-primary" onClick={() => setParams({ nueva: "consulta" })}>Nueva solicitud</button></div>}
     </div>
-    {created && <p className="alert alert-success" role="status">Solicitud #{created} enviada.</p>}
-    {usesBackend ? <RequestList token={token} created={created} /> : <p className="text-muted">El seguimiento de solicitudes está disponible con el servicio municipal conectado.</p>}
-    {usesBackend && form && <NewRequest token={token} user={user} benefit={form === "beneficio"} onClose={close}
+    {created && <p className="alert alert-success" role="status">{typeof created === "number" ? "Solicitud #" + created : "Ticket de " + created} enviado.</p>}
+    {usesBackend ? <RequestList token={token} userId={user.id} created={created} /> : <p className="text-muted">El seguimiento de solicitudes está disponible con el servicio municipal conectado.</p>}
+    {usesBackend && form === "incidente" && <Dialog title="Nuevo ticket de soporte" onClose={close}>
+      <GatewayContactForm user={user} token={token} embedded onCreated={(id) => { setCreated("incidente #" + id); close(); }} />
+    </Dialog>}
+    {usesBackend && form && form !== "incidente" && <NewRequest token={token} user={user} benefit={form === "beneficio"} onClose={close}
       onCreated={(item) => { setCreated(item.id); close(); }} />}
   </main>;
 }

@@ -17,6 +17,7 @@ export async function solicitar(token, path = "", method = "GET", body) {
 }
 
 export const tipos = {
+  INCIDENTE: "Incidente de cancha",
   CONTACTO: "Consulta de contacto",
   CAMBIO_DATOS: "Cambio de información personal",
   PERSONALIZADA: "Solicitud personalizada",

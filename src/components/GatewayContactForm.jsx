@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { listActiveCourts } from "../utils/gatewayCanchas";
 
-export default function GatewayContactForm({ user, token, onCreated }) {
+export default function GatewayContactForm({ user, token, onCreated, embedded = false }) {
   const [catalog, setCatalog] = useState({ loading: true, courts: [], error: "" });
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -51,7 +51,7 @@ export default function GatewayContactForm({ user, token, onCreated }) {
       }
       const ticket = await response.json();
       setResult({ id: ticket.idTicket });
-      onCreated?.();
+      onCreated?.(ticket.idTicket);
       form.reset();
     } catch (error) {
       setResult({ error: error.message });
@@ -61,9 +61,9 @@ export default function GatewayContactForm({ user, token, onCreated }) {
   };
 
   return (
-    <div className="container py-5">
-      <div className="card shadow-sm p-4 mx-auto" style={{ maxWidth: "600px" }}>
-        <h1 className="h4 fw-bold">Reportar incidente</h1>
+    <div className={embedded ? "" : "container py-5"}>
+      <div className={embedded ? "" : "card shadow-sm p-4 mx-auto"} style={embedded ? undefined : { maxWidth: "600px" }}>
+        {!embedded && <h1 className="h4 fw-bold">Reportar incidente</h1>}
         {!user ? <p className="mb-0"><Link to="/login">Inicia sesión</Link> para reportar un incidente en una cancha.</p> : <>
           {result && <div className={`alert ${result.error ? "alert-danger" : "alert-success"}`} role="status">
             {result.error || `Incidente registrado. Número de ticket ${result.id}.`}

@@ -10,5 +10,5 @@ export async function municipalRequest(token, resource, { method = "GET", body, 
     const message = response.status < 500 && (problem?.detail || problem?.message);
     throw new Error(hint || message || "El servicio municipal no pudo completar la operación.");
   }
-  return response.json();
+  return response.status === 204 ? undefined : response.json();
 }
