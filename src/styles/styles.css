@@ -219,3 +219,37 @@
         outline-color: Highlight;
     }
 }
+
+/* ==========================================================================
+   OPTIMIZACION PARA DISPOSITIVOS MOVILES
+   ========================================================================== */
+
+@media (max-width: 575.98px) {
+
+    .hero-banner h1 {
+        font-size: clamp(1.75rem, 6vw, 2.25rem);
+    }
+
+    .hero-banner p {
+        font-size: 1rem;
+        line-height: 1.5;
+    }
+
+    .product-card .card-body {
+        padding: 1rem;
+    }
+
+    .product-card .card-title {
+        overflow-wrap: anywhere;
+    }
+
+    .product-card .btn {
+        min-height: 44px;
+        white-space: normal;
+    }
+
+    .product-card .badge {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
