@@ -111,7 +111,13 @@ function TicketConversation({ detail, admin, onUpdate, onRevision, onRefresh }) 
       </div>)}
     </div>
     {error && <p className="alert alert-danger mt-2" role="alert">{error}</p>}
-    {!detail.cerrada && <>
+    {!detail.cerrada && (review ? <Revision detail={detail} draft={{ text, setText, photo, setPhoto, reading, setReading }}
+      onBack={() => setReview(false)} onSave={async (body) => {
+        await onRevision(body);
+        setText("");
+        setPhoto("");
+        setReview(false);
+      }} /> : <>
       <form className="mt-3" onSubmit={(event) => {
         event.preventDefault();
         if (!text.trim() || busy || reading) return;
@@ -122,7 +128,7 @@ function TicketConversation({ detail, admin, onUpdate, onRevision, onRefresh }) 
         {!detail.soporte && <ImageUpload label="Adjuntar foto (opcional)" value={photo} onChange={setPhoto} onBusyChange={setReading} />}
         <div className="d-flex align-items-center gap-2 flex-wrap mt-3">
           <button type="submit" className="btn btn-primary" disabled={busy || reading || !text.trim()}>Enviar mensaje</button>
-          {admin && <button type="button" className="btn btn-outline-primary" onClick={() => setReview(!review)} aria-expanded={review}>Gestionar estado</button>}
+          {admin && <button type="button" className="btn btn-outline-primary" onClick={() => { setClosing(false); setReview(true); }} disabled={busy || reading}>Gestionar estado</button>}
           <button type="button" className="btn btn-outline-secondary ms-sm-auto" onClick={() => setClosing(!closing)} aria-expanded={closing}>Cerrar solicitud</button>
         </div>
       </form>
@@ -130,28 +136,25 @@ function TicketConversation({ detail, admin, onUpdate, onRevision, onRefresh }) 
         <p className="mb-2">Al cerrar la solicitud, se desactiva el envío de mensajes.</p>
         <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => run(() => onUpdate("/cerrar", "PUT"))}>Confirmar cierre</button>
       </div>}
-      {review && <Revision detail={detail} onSave={onRevision} />}
-    </>}
+    </>)}
   </>;
 }
 
-function Revision({ detail, onSave }) {
+function Revision({ detail, draft, onBack, onSave }) {
+  const { text, setText, photo, setPhoto, reading, setReading } = draft;
   const benefit = benefitTypes.includes(detail.tipo);
   const [state, setState] = useState(detail.soporte && detail.estado === "PENDIENTE" ? "EN_REVISION" : detail.estado);
   const [discount, setDiscount] = useState(detail.descuento || "");
-  const [photo, setPhoto] = useState("");
-  const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <form className="mt-3 border-top pt-3" onSubmit={async (event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    if (!text.trim() || reading || busy) return;
     setBusy(true);
     setError("");
     try {
-      await onSave({ estado: state, mensaje: data.get("respuesta"), foto: photo, descuento: discount ? Number(discount) : null, cerrar: data.has("cerrar") });
-      event.target.reset();
-      setPhoto("");
+      await onSave({ estado: state, mensaje: text, foto: photo, descuento: discount ? Number(discount) : null, cerrar: data.has("cerrar") });
     }
     catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
@@ -166,10 +169,11 @@ function Revision({ detail, onSave }) {
       {state === "APROBADA" && (detail.tipo === "TERCERA_EDAD" ? <p>Descuento de tercera edad del 20%.</p>
         : <><label htmlFor="revision-descuento" className="form-label">Descuento (%)</label><input id="revision-descuento" type="number" min="1" max="40" className="form-control mb-3" value={discount} onChange={(event) => setDiscount(event.target.value)} required /></>)}
       <label htmlFor="revision-mensaje" className="form-label">Mensaje para el vecino</label>
-      <textarea id="revision-mensaje" name="respuesta" className="form-control mb-3" maxLength={detail.soporte ? 255 : 2000} required />
+      <textarea id="revision-mensaje" value={text} onChange={(event) => setText(event.target.value)} className="form-control mb-3" maxLength={detail.soporte ? 255 : 2000} required />
       {!detail.soporte && <ImageUpload label="Adjuntar foto (opcional)" value={photo} onChange={setPhoto} onBusyChange={setReading} />}
       {!detail.soporte && <label className="form-check my-3"><input className="form-check-input" type="checkbox" name="cerrar" /> Cerrar al guardar</label>}
-      <button type="submit" className="btn btn-primary" disabled={reading}>Guardar estado</button>
+      <button type="submit" className="btn btn-primary" disabled={reading || !text.trim()}>Guardar estado</button>
+      <button type="button" className="btn btn-outline-secondary ms-2" disabled={reading} onClick={onBack}>Volver a responder</button>
     </fieldset>
   </form>;
 }
