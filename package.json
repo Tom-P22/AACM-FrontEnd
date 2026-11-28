@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:api": "vite --mode api --host 127.0.0.1",
     "demo": "vite --mode demo --host 127.0.0.1 --port 5174 --strictPort",
     "build": "vite build",
+    "build:api": "vite build --mode api",
     "lint": "oxlint",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

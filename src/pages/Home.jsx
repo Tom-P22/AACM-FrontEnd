@@ -1,12 +1,15 @@
 import { Link } from "react-router-dom";
-import { useContent } from "../context/ContentContext";
+import { useAuth } from "../context/AuthContext";
+import { useContent } from "../context/catalogContext.js";
 import BlogCard from "../components/blogs/BlogCard";
 import { formatCLP } from "../utils/format";
+import { publishedNews } from "../utils/content";
 
 export default function Home() {
-  const { products, news } = useContent();
-  const destacados = products.filter((product) => product.active !== false).slice(0, 3);
-  const ultimasNoticias = news.filter((item) => item.active !== false).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id).slice(0, 3);
+  const { usesBackend } = useAuth();
+  const { catalogProducts, catalog, news, refreshCatalog } = useContent();
+  const destacados = catalogProducts.filter((product) => product.categoria === "Canchas" && product.active !== false).slice(0, 3);
+  const ultimasNoticias = publishedNews(news).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id).slice(0, 3);
   return <>
     <section className="hero-banner bg-primary text-white text-center py-5">
       <div className="container py-4 my-3">
@@ -25,11 +28,14 @@ export default function Home() {
     </div>
     <div className="container pb-5">
       <h2 className="h3 fw-bold border-start border-4 border-info ps-3 mb-4 text-primary">Destacados del Polideportivo</h2>
+      {destacados.length === 0 && (usesBackend && catalog.loading ? <p role="status">Cargando canchas.</p>
+        : usesBackend && catalog.error ? <p className="alert alert-warning" role="alert">{catalog.error} <button type="button" className="btn btn-link" onClick={refreshCatalog}>Reintentar</button></p>
+          : <p className="text-muted">No hay canchas publicadas.</p>)}
       <div className="row g-4">{destacados.map((product) => <div className="col-md-4" key={product.id}>
         <div className="card h-100 shadow-sm border-0">
           <img src={product.imagen} className="card-img-top" alt={product.nombre} />
           <div className="card-body d-flex flex-column">
-            <div className="d-flex justify-content-between align-items-start mb-2 gap-2"><span className="badge bg-primary-subtle text-primary">{product.categoria}</span><span className="fw-bold text-success fs-5">{formatCLP(product.precio)}</span></div>
+            <div className="d-flex justify-content-between align-items-start mb-2 gap-2"><span className="badge bg-primary-subtle text-primary">{product.categoria}</span>{Number.isFinite(product.precio) && <span className="fw-bold text-success fs-5">{formatCLP(product.precio)}</span>}</div>
             <h3 className="h6 fw-bold">{product.nombre}</h3><p className="text-muted small flex-grow-1">{product.descripcion}</p>
             <Link to="/productos" className="btn btn-outline-primary btn-sm mt-auto">Ver en catálogo</Link>
           </div>

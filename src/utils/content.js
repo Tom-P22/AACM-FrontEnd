@@ -4,11 +4,16 @@ import { hasPermission } from "./permissions.js";
 import { readJson, writeJson } from "./storage.js";
 import { isStoredImage } from "./images.js";
 import { capacity, minimumRequiredStock } from "./inventory.js";
+import { localDate } from "./reservations.js";
 
 export const CONTENT_KEY = "content_deportes_v1";
 export const PRODUCT_CATEGORIES = ["Canchas", "Implementos", "Indumentaria"];
 const clean = (value) => typeof value === "string" ? value.trim() : "";
 const validImage = (value) => IMAGE_OPTIONS.some(([path]) => path === value) || isStoredImage(value);
+
+export function publishedNews(news, today = localDate()) {
+  return news.filter((item) => item.active !== false && item.fecha <= today);
+}
 
 function checkProduct(product) {
   if (!product || clean(product.nombre).length < 3 || clean(product.nombre).length > 100) throw new Error("El nombre debe tener entre 3 y 100 caracteres.");
@@ -56,9 +61,10 @@ export function createContentStore(storage, { now = () => new Date() } = {}) {
       stock: data.stock ?? existing?.stock ?? capacity(data),
     } : {
       titulo: clean(data.titulo), categoria: data.categoria, texto: clean(data.texto), imagen: data.imagen,
-      fecha: data.fecha, badge: NEWS_CATEGORIES[data.categoria],
+      fecha: existing?.fecha ?? localDate(now()), badge: NEWS_CATEGORIES[data.categoria],
     };
     validate(record);
+    if (field === "products" && record.stock < 1) throw new Error("El stock debe ser al menos 1.");
     if (field === "products" && existing && record.stock < capacity(existing)) {
       const required = minimumRequiredStock(readJson(storage, "reservations_deportes_v1", []), existing.id, now());
       if (record.stock < required) throw new Error(`Hay ${required} unidades comprometidas en un horario futuro. El stock no puede ser inferior a esa cantidad.`);
@@ -75,6 +81,9 @@ export function createContentStore(storage, { now = () => new Date() } = {}) {
     const state = load();
     const record = state[field].find((item) => item.id === id);
     if (!record) throw new Error("El registro no existe.");
+    if (field === "news" && record.active === false && record.fecha > localDate(now())) {
+      throw new Error("La fecha de publicación no puede ser posterior a hoy.");
+    }
     const name = field === "products" ? "nombre" : "titulo";
     if (record.active === false && state[field].some((item) => item.id !== id && item.active !== false && item[name].toLowerCase() === record[name].toLowerCase())) {
       throw new Error("Ya existe un registro publicado con ese nombre o título. Cambia el nombre antes de restaurar.");
@@ -87,6 +96,14 @@ export function createContentStore(storage, { now = () => new Date() } = {}) {
     load,
     saveProduct: (user, data) => save(user, "products", data, checkProduct, "products:write"),
     saveNews: (user, data) => save(user, "news", data, checkNews, "news:write"),
+    linkProduct(user, id, association) {
+      authorize(user, "products:write");
+      const state = load();
+      const products = state.products.map((item) => item.id === id ? { ...item, ...association } : item);
+      const next = { ...state, products };
+      writeJson(storage, CONTENT_KEY, next);
+      return next;
+    },
     toggleProduct: (user, id) => toggle(user, "products", id, "products:write"),
     toggleNews: (user, id) => toggle(user, "news", id, "news:write"),
   };

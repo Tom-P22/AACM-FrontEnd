@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useContent } from "../context/ContentContext";
+import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { useContent } from "../context/catalogContext.js";
 import { formatCLP } from "../utils/format";
 import { useCart } from "../context/CartContext";
 import { capacity } from "../utils/cart.js";
@@ -8,18 +10,37 @@ import { BOOKING_HOURS, availableQuantity, localDate } from "../utils/reservatio
 import { useNow } from "../hooks/useNow";
 import QuickCreate from "../components/QuickCreate";
 import { matchesQuery } from "../utils/filters.js";
+import GatewayBookingForm from "../components/GatewayBookingForm";
+import { listAvailableHours } from "../utils/gatewayReservas";
 
-function Productos() {
-  const { products } = useContent();
+export default function Productos() {
+  const { usesBackend, isAuthenticated, token } = useAuth();
+  const { catalogProducts: products, catalog, equipment, refreshCatalog } = useContent();
   const [filtro, setFiltro] = useState("ALL");
   const [query, setQuery] = useState("");
-  const { updateQuantity, getItemQuantity, date, time, setSchedule } = useCart();
+  const [availability, setAvailability] = useState(null);
+  const { items, setBlocks, updateQuantity, getItemQuantity, date, time, setSchedule } = useCart();
   const { reservations } = useReservations();
   const now = useNow();
+  const courtIds = products.filter((item) => item.courtId).map((item) => item.courtId).join(",");
+
+  useEffect(() => {
+    if (!token || !date || !time || !courtIds) return;
+    const controller = new AbortController();
+    const ids = courtIds.split(",");
+    Promise.allSettled(ids.map((id) => listAvailableHours(id, date, token, controller.signal)))
+      .then((results) => {
+        if (controller.signal.aborted) return;
+        setAvailability({ date, time, courts: Object.fromEntries(results.flatMap((result, index) =>
+          result.status === "fulfilled" ? [[ids[index], result.value.includes(time) ? 1 : 0]] : [])) });
+      });
+    return () => controller.abort();
+  }, [courtIds, date, time, token]);
+
+  const canEditReservation = isAuthenticated;
   
   // Estado para controlar el modal y el producto seleccionado
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [modalQuantity, setModalQuantity] = useState(1);
 
   const modalRef = useRef(null);
   useEffect(() => {
@@ -45,13 +66,11 @@ function Productos() {
     };
   }, [selectedProduct]);
 
-  const productosFiltrados = products.filter((p) => p.active !== false && (filtro === "ALL" || p.categoria === filtro) && matchesQuery(query, [p.nombre, p.descripcion, p.categoria]));
+  const productosFiltrados = products.filter((p) => p.active !== false && (filtro === "ALL" || p.categoria === filtro) && matchesQuery(query, [p.nombre, p.descripcion, p.categoria, p.tipoDeCancha]));
 
   // Abrir Modal de detalle
   const handleOpenModal = (product) => {
-    const currentQty = getItemQuantity(product.id);
     setSelectedProduct(product);
-    setModalQuantity(currentQty > 0 ? currentQty : 1);
   };
 
   // Cerrar Modal
@@ -59,17 +78,9 @@ function Productos() {
     setSelectedProduct(null);
   };
 
-  // Guardar/Actualizar la cantidad desde el modal
-  const handleSaveModal = () => {
-    if (selectedProduct) {
-      const result = updateQuantity(selectedProduct, modalQuantity);
-      if (result.success) handleCloseModal();
-    }
-  };
-
   // Eliminar producto de la reserva desde el modal
   const handleRemoveModal = () => {
-    if (selectedProduct) {
+    if (canEditReservation && selectedProduct) {
       const result = updateQuantity(selectedProduct, 0);
       if (result.success) handleCloseModal();
     }
@@ -96,6 +107,9 @@ function Productos() {
       </div>
 
       <div className="mb-3"><label htmlFor="producto-buscar" className="form-label">Buscar producto o cancha</label><input id="producto-buscar" type="search" className="form-control" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, descripción o categoría" /></div>
+      {usesBackend && !isAuthenticated && (
+        <p className="small"><Link to="/login" state={{ returnToCatalog: true }}>Inicia sesión para reservar</Link></p>
+      )}
       <div className="card border-0 shadow-sm p-3 mb-4">
         <div className="row g-3 align-items-end">
           <div className="col-md-4"><label htmlFor="catalogo-fecha" className="form-label">Consultar disponibilidad</label><input id="catalogo-fecha" type="date" min={localDate(now)} value={date} className="form-control" onChange={(event) => setSchedule(event.target.value, time)} /></div>
@@ -103,11 +117,28 @@ function Productos() {
           <div className="col-md-4"><p className="small text-muted mb-1">{date && time ? `Disponibilidad para ${date} a las ${time}.` : "Selecciona fecha y hora para consultar las unidades disponibles."}</p></div>
         </div>
       </div>
+      {usesBackend && catalog.loading && <p role="status" className="text-muted">Cargando canchas.</p>}
+      {usesBackend && filtro !== "Canchas" && equipment.error && (
+        <p className="alert alert-warning py-2" role="status">{equipment.error} <button type="button" className="btn btn-link btn-sm" onClick={() => setCatalogAttempt((attempt) => attempt + 1)}>Reintentar</button></p>
+      )}
+      {usesBackend && catalog.error && (
+        <div className="alert alert-warning" role="alert">
+          <p className="mb-2">{catalog.error}</p>
+          <button type="button" className="btn btn-sm btn-outline-primary" onClick={refreshCatalog}>Reintentar</button>
+        </div>
+      )}
       <div className="row g-4">
         {productosFiltrados.map((p) => {
-          const qty = getItemQuantity(p.id);
+          const qty = canEditReservation ? getItemQuantity(p.id) : 0;
           const inCart = qty > 0;
-          const available = date && time ? availableQuantity(p, date, time, reservations) : capacity(p);
+          const available = p.courtId
+            ? (availability?.date === date && availability.time === time ? availability.courts[p.courtId] ?? null : null)
+            : date && time ? availableQuantity(p, date, time, reservations) : capacity(p);
+          let actionLabel = "Mostrar más info";
+          if (isAuthenticated) {
+            if (inCart) actionLabel = `En el carrito (${qty})`;
+            else actionLabel = available === 0 ? "Sin disponibilidad" : p.courtId ? "Reservar" : "Agregar a Reservas";
+          }
 
           return (
             <div className="col-md-6 col-lg-4" key={p.id}>
@@ -127,35 +158,33 @@ function Productos() {
                     <span className="badge bg-primary-subtle text-primary fw-bold px-2 py-1">
                       {p.categoria}
                     </span>
-                    <span className="fw-bold text-success fs-5">
+                    {Number.isFinite(p.precio) && <span className="fw-bold text-success fs-5">
                       {formatCLP(p.precio)}
-                    </span>
+                    </span>}
                   </div>
                   <h5 className="card-title fw-bold fs-6">{p.nombre}</h5>
-                  <p className={`small fw-semibold ${available > 0 ? "text-success" : "text-danger"}`}>{available > 0 ? `${available} ${date && time ? (available === 1 ? "disponible en este horario" : "disponibles en este horario") : (available === 1 ? "unidad por horario" : "unidades por horario")}` : "Sin disponibilidad"}</p>
+                  {Number.isInteger(p.stock) && <p className="small text-muted">Stock disponible: {p.stock}</p>}
+                  {available !== null && <p className={`small fw-semibold ${available > 0 ? "text-success" : "text-danger"}`}>{available > 0 ? `${available} ${date && time ? (available === 1 ? "disponible en este horario" : "disponibles en este horario") : (available === 1 ? "unidad por horario" : "unidades por horario")}` : "Sin disponibilidad"}</p>}
                   <p className="card-text text-muted small flex-grow-1">
                     {p.descripcion}
                   </p>
                   <button
-                    disabled={!inCart && available === 0}
+                    type="button"
+                    disabled={canEditReservation && !inCart && available === 0}
                     className={`btn fw-bold mt-2 ${
                       inCart ? "btn-success" : "btn-primary"
                     }`}
                     onClick={(e) => {
                       e.stopPropagation(); // Evita reabrir el modal al pulsar directamente el botón
-                      if (inCart) {
-                        handleOpenModal(p);
-                      } else {
-                        updateQuantity(p, 1);
-                      }
+                      handleOpenModal(p);
                     }}
                   >
                     <i
                       className={`fa-solid ${
-                        inCart ? "fa-check" : "fa-cart-plus"
+                        !isAuthenticated ? "fa-circle-info" : inCart ? "fa-check" : "fa-cart-plus"
                       } me-1`}
                     ></i>
-                    {inCart ? `En el carrito (${qty})` : available === 0 ? "Sin disponibilidad" : "Agregar a Reservas"}
+                    {actionLabel}
                   </button>
                 </div>
               </div>
@@ -164,7 +193,7 @@ function Productos() {
         })}
       </div>
 
-      {productosFiltrados.length === 0 && (
+      {productosFiltrados.length === 0 && (!usesBackend || (!catalog.loading && !catalog.error)) && (
         <div className="text-center text-muted py-5">
           No hay productos que coincidan con la búsqueda.
         </div>
@@ -211,41 +240,27 @@ function Productos() {
                       <span className="badge bg-primary-subtle text-primary fw-bold mb-2">
                         {selectedProduct.categoria}
                       </span>
-                      <h4 className="fw-bold text-success">
+                      {Number.isFinite(selectedProduct.precio) && <h4 className="fw-bold text-success">
                         {formatCLP(selectedProduct.precio)}
-                      </h4>
+                      </h4>}
                       <p className="text-muted mt-2">{selectedProduct.descripcion}</p>
+                      {Number.isInteger(selectedProduct.capacidad) && (
+                        <p className="text-muted">Capacidad: {selectedProduct.capacidad} personas</p>
+                      )}
                     </div>
 
-                    <div className="my-3">
-                      <label className="form-label fw-bold small">Cantidad:</label>
-                      <div className="d-flex align-items-center gap-2">
-                        <button
-                          className="btn btn-outline-secondary btn-sm px-3"
-                          disabled={modalQuantity <= 1}
-                          aria-label="Reducir cantidad"
-                          onClick={() =>
-                            setModalQuantity((q) => Math.max(1, q - 1))
-                          }
-                        >
-                          -
-                        </button>
-                        <span className="fw-bold px-2">{modalQuantity}</span>
-                        <button
-                          className="btn btn-outline-secondary btn-sm px-3"
-                          disabled={modalQuantity >= capacity(selectedProduct)}
-                          aria-label="Aumentar cantidad"
-                          onClick={() => setModalQuantity((q) => Math.min(capacity(selectedProduct), q + 1))}
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
+                    {isAuthenticated && <GatewayBookingForm key={selectedProduct.id} product={selectedProduct} token={token}
+                      selected={items.find((item) => item.id === selectedProduct.id)} now={now} reservations={reservations}
+                      onAdd={(day, blocks, quantity) => {
+                        const result = setBlocks(selectedProduct, day, blocks, quantity);
+                        if (result.success) handleCloseModal();
+                        return result;
+                      }} />}
                   </div>
                 </div>
               </div>
-              <div className="modal-footer justify-content-between">
-                {getItemQuantity(selectedProduct.id) > 0 ? (
+                <div className="modal-footer justify-content-between">
+                {canEditReservation && getItemQuantity(selectedProduct.id) > 0 ? (
                   <button
                     type="button"
                     className="btn btn-outline-danger"
@@ -253,26 +268,14 @@ function Productos() {
                   >
                     Quitar de Reservas
                   </button>
-                ) : (
-                  <div></div>
-                )}
+                ) : <div />}
                 <div className="d-flex gap-2">
                   <button
                     type="button"
                     className="btn btn-secondary"
                     onClick={handleCloseModal}
                   >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary fw-bold"
-                    onClick={handleSaveModal}
-                    disabled={capacity(selectedProduct) === 0}
-                  >
-                    {getItemQuantity(selectedProduct.id) > 0
-                      ? "Actualizar Reserva"
-                      : "Agregar a Reservas"}
+                    {canEditReservation ? "Cancelar" : "Cerrar"}
                   </button>
                 </div>
               </div>
@@ -283,5 +286,3 @@ function Productos() {
     </div>
   );
 }
-
-export default Productos;
