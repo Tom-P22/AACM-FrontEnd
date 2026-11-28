@@ -42,6 +42,9 @@ function renderCatalog() {
 it("mantiene el catálogo original y abre un detalle de solo lectura para visitantes", async () => {
   const user = userEvent.setup();
   const fetchCatalog = vi.fn(async (path) => {
+    if (path === "/api/v1/inventario/catalogo") {
+      return Response.json([{ id: 2, nombre: "Set de Petos Deportivos (10 unid.)", idRecinto: 1, stockDisponible: 4, precio: 18000 }]);
+    }
     if (path.includes("/disponibilidad?")) return Response.json(["09:00:00"]);
     if (path === "/api/v1/reservas") return Response.json({ idReserva: 1 }, { status: 201 });
     return Response.json([{ idCancha: 7, nombre: "Cancha Central", activo: true, tipoDeCancha: "SINTETICA", recinto: "Gimnasio Municipal" }]);
@@ -59,6 +62,7 @@ it("mantiene el catálogo original y abre un detalle de solo lectura para visita
   expect(screen.getByRole("heading", { name: /Catálogo de Canchas y Artículos Deportivos/ })).toBeInTheDocument();
   expect(screen.getByRole("combobox", { name: "Filtrar por categoría" })).toBeInTheDocument();
   expect(screen.getByRole("img", { name: "Set de Petos Deportivos (10 unid.)" })).toBeInTheDocument();
+  expect(await screen.findByText("Stock disponible: 4")).toBeInTheDocument();
   const court = (await screen.findByRole("heading", { name: "Cancha Central" })).closest(".card");
   expect(screen.getByRole("img", { name: "Cancha Central" })).toHaveAttribute("src", "/img/CanchaSintetica.jpg");
   expect(screen.queryByRole("button", { name: "Reservar" })).not.toBeInTheDocument();

@@ -12,6 +12,7 @@ import QuickCreate from "../components/QuickCreate";
 import { matchesQuery } from "../utils/filters.js";
 import { listActiveCourts } from "../utils/gatewayCanchas.js";
 import GatewayBookingForm from "../components/GatewayBookingForm";
+import { listEquipment } from "../utils/gatewayInventario";
 
 const courtImages = {
   PASTO_NATURAL: "/img/TallerFutbol.jpg",
@@ -20,11 +21,27 @@ const courtImages = {
   PARQUET: "/img/Basketball.jpg",
 };
 
+function equipmentProduct(item, localProducts) {
+  const name = item.nombre.toLowerCase();
+  const reference = localProducts.find((product) => product.nombre.toLowerCase() === name);
+  const clothing = /peto|camiseta|indumentaria/.test(name);
+  return {
+    id: `implemento-${item.id}`,
+    nombre: item.nombre,
+    categoria: reference?.categoria ?? (clothing ? "Indumentaria" : "Implementos"),
+    precio: item.precio,
+    imagen: reference?.imagen ?? (clothing ? "/img/PetosDeportivos.jpg" : /tenis|raqueta/.test(name) ? "/img/RaquetasPelotasTenis.jpg" : "/img/BalonFutbolN5.jpg"),
+    descripcion: item.idRecinto ? `Recinto municipal N.º ${item.idRecinto}` : "",
+    stock: item.stockDisponible,
+  };
+}
+
 export default function Productos() {
   const { usesBackend, isAuthenticated, user, token } = useAuth();
   const { products: localProducts } = useContent();
   const [catalog, setCatalog] = useState({ courts: [], loading: true, error: "" });
   const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const [equipment, setEquipment] = useState({ items: [], loading: true, error: "" });
   const [filtro, setFiltro] = useState("ALL");
   const [query, setQuery] = useState("");
   const { updateQuantity, getItemQuantity, date, time, setSchedule } = useCart();
@@ -44,6 +61,19 @@ export default function Productos() {
     return () => controller.abort();
   }, [usesBackend, catalogAttempt]);
 
+  useEffect(() => {
+    if (!usesBackend) return;
+    const controller = new AbortController();
+    listEquipment(controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setEquipment({ items, loading: false, error: "" });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setEquipment({ items: [], loading: false, error: "El inventario municipal no está disponible. Los implementos que se muestran son de referencia." });
+      });
+    return () => controller.abort();
+  }, [usesBackend, catalogAttempt]);
+
   const products = usesBackend ? [
     ...catalog.courts.map((court) => ({
       id: `cancha-${court.idCancha}`,
@@ -56,7 +86,9 @@ export default function Productos() {
       capacidad: court.capacidad,
       tipoDeCancha: court.tipoDeCancha,
     })),
-    ...localProducts.filter((product) => product.categoria !== "Canchas"),
+    ...(equipment.loading || equipment.error
+      ? localProducts.filter((product) => product.categoria !== "Canchas")
+      : equipment.items.map((item) => equipmentProduct(item, localProducts))),
   ] : localProducts;
   const canEditReservation = isAuthenticated && !usesBackend;
   
@@ -151,6 +183,9 @@ export default function Productos() {
       </div>
       }
       {usesBackend && catalog.loading && <p role="status" className="text-muted">Cargando canchas.</p>}
+      {usesBackend && filtro !== "Canchas" && equipment.error && (
+        <p className="alert alert-warning py-2" role="status">{equipment.error} <button type="button" className="btn btn-link btn-sm" onClick={() => setCatalogAttempt((attempt) => attempt + 1)}>Reintentar</button></p>
+      )}
       {usesBackend && catalog.error && (
         <div className="alert alert-warning" role="alert">
           <p className="mb-2">{catalog.error}</p>
@@ -195,6 +230,7 @@ export default function Productos() {
                     </span>}
                   </div>
                   <h5 className="card-title fw-bold fs-6">{p.nombre}</h5>
+                  {Number.isInteger(p.stock) && <p className="small text-muted">Stock disponible: {p.stock}</p>}
                   {available !== null && <p className={`small fw-semibold ${available > 0 ? "text-success" : "text-danger"}`}>{available > 0 ? `${available} ${date && time ? (available === 1 ? "disponible en este horario" : "disponibles en este horario") : (available === 1 ? "unidad por horario" : "unidades por horario")}` : "Sin disponibilidad"}</p>}
                   <p className="card-text text-muted small flex-grow-1">
                     {p.descripcion}
