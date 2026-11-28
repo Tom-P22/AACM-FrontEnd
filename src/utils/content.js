@@ -61,11 +61,10 @@ export function createContentStore(storage, { now = () => new Date() } = {}) {
       stock: data.stock ?? existing?.stock ?? capacity(data),
     } : {
       titulo: clean(data.titulo), categoria: data.categoria, texto: clean(data.texto), imagen: data.imagen,
-      fecha: data.fecha, badge: NEWS_CATEGORIES[data.categoria],
+      fecha: existing?.fecha ?? localDate(now()), badge: NEWS_CATEGORIES[data.categoria],
     };
     validate(record);
     if (field === "products" && record.stock < 1) throw new Error("El stock debe ser al menos 1.");
-    if (field === "news" && record.fecha > localDate(now())) throw new Error("La fecha de publicación no puede ser posterior a hoy.");
     if (field === "products" && existing && record.stock < capacity(existing)) {
       const required = minimumRequiredStock(readJson(storage, "reservations_deportes_v1", []), existing.id, now());
       if (record.stock < required) throw new Error(`Hay ${required} unidades comprometidas en un horario futuro. El stock no puede ser inferior a esa cantidad.`);

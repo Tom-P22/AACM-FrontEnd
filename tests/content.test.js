@@ -16,10 +16,11 @@ test("contenido inicial contiene el catálogo y las noticias existentes", () => 
   assert.equal(state.products.length, 6);
   assert.equal(state.news.length, 3);
 });
-test("solo guarda noticias con fecha de publicación hasta hoy", () => {
+test("una publicación usa la fecha de hoy y una edición conserva la original", () => {
   const store = createContentStore(memoryStorage(), { now: () => new Date(2026, 9, 24, 12) });
-  assert.throws(() => store.saveNews(editor, { ...news, fecha: "2026-10-25" }), /posterior a hoy/);
-  assert.equal(store.saveNews(editor, news).news.at(-1).fecha, "2026-10-24");
+  const saved = store.saveNews(editor, { ...news, fecha: "2026-10-25" }).news.at(-1);
+  assert.equal(saved.fecha, "2026-10-24");
+  assert.equal(store.saveNews(editor, { ...saved, fecha: "2026-10-23" }).news.at(-1).fecha, "2026-10-24");
 });
 test("administrador agrega producto persistente y con ID único", () => {
   const storage = memoryStorage();
@@ -58,9 +59,9 @@ test("productos rechazan precio inválido, texto insuficiente e imágenes descon
     assert.throws(() => store.saveProduct(admin, { ...product, ...invalid }));
   }
 });
-test("noticias rechazan fecha imposible, categoría y contenido inválidos", () => {
+test("noticias rechazan categoría y contenido inválidos", () => {
   const store = createContentStore(memoryStorage());
-  for (const invalid of [{ fecha: "2026-02-31" }, { categoria: "__proto__" }, { texto: "corto" }, { titulo: "" }]) {
+  for (const invalid of [{ categoria: "__proto__" }, { texto: "corto" }, { titulo: "" }]) {
     assert.throws(() => store.saveNews(editor, { ...news, ...invalid }));
   }
 });

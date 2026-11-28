@@ -41,7 +41,7 @@ export default function ContentEditor({ type, initialRecord, onClose, onSaved })
         <div className="col-md-4"><label htmlFor="contenido-valor" className="form-label">{isProduct ? "Precio en CLP" : "Fecha de publicación"} *</label>
           <input id="contenido-valor" className="form-control" name={isProduct ? "precio" : "fecha"} type={isProduct ? "number" : "date"}
             min={isProduct ? 1 : undefined} max={isProduct ? 10000000 : localDate()} step={isProduct ? 1 : undefined}
-            value={isProduct ? form.precio : form.fecha} onChange={change} required />
+            value={isProduct ? form.precio : (form.id ? form.fecha : localDate())} onChange={change} readOnly={!isProduct} required />
         </div>
         {isProduct && <div className="col-md-4"><label htmlFor="contenido-stock" className="form-label">Stock por horario *</label><input id="contenido-stock" name="stock" type="number" min="1" max={form.categoria === "Canchas" ? 1 : 999} step="1" className="form-control" value={form.stock} onChange={change} required /></div>}
         <div className={isProduct ? "col-md-4" : "col-md-8"}><label htmlFor="contenido-imagen" className="form-label">Imagen *</label>
