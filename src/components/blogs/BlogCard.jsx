@@ -26,9 +26,15 @@ function BlogCard({ noticia }) {
         </small>
       </div>
     </div>
-    {open && <Dialog title={noticia.titulo} onClose={() => setOpen(false)}>
-      <img src={noticia.imagen} alt="" className="img-fluid rounded mb-3" />
-      <p className="mb-0" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{noticia.texto}</p>
+    {open && <Dialog title="Detalle de la noticia" className="news-dialog" onClose={() => setOpen(false)}>
+      <article className="row g-4 align-items-start">
+        <div className="col-md-7"><img src={noticia.imagen} alt="" className="news-detail-image rounded" /></div>
+        <div className="col-md-5">
+          <span className={("badge mb-2 " + noticia.badge)}>{noticia.categoria}</span>
+          <h3 className="h4 fw-bold">{noticia.titulo}</h3>
+          <p className="mb-0" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{noticia.texto}</p>
+        </div>
+      </article>
     </Dialog>}
     </>
   );

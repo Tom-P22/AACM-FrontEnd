@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { REGIONES_COMUNAS } from "../data/products";
@@ -6,8 +6,33 @@ import Avatar from "../components/Avatar";
 import { DEFAULT_AVATAR, MAX_AVATAR_BYTES } from "../utils/avatar.js";
 import { roleLabel } from "../utils/permissions.js";
 import { fechaMaxima18Anos } from "../utils/validations";
-import { BenefitForm } from "./Solicitudes";
-import { useNow } from "../hooks/useNow";
+import { solicitar, tipos } from "../utils/gatewaySolicitudes";
+
+const benefitColors = {
+  COLEGIO: "bg-primary-subtle text-primary-emphasis",
+  EMPRESA_PRIVADA: "bg-info-subtle text-info-emphasis",
+  FUNDACION_BENEFICA: "bg-warning-subtle text-warning-emphasis",
+  TERCERA_EDAD: "bg-success-subtle text-success-emphasis",
+};
+
+function ProfileBenefit({ token }) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    solicitar(token, "/descuento")
+      .then((value) => { if (active) setResult({ token, value }); })
+      .catch(() => { if (active) setResult({ token, error: true }); });
+    return () => { active = false; };
+  }, [token]);
+  const current = result?.token === token ? result : null;
+  const benefit = current?.value;
+  const name = !token ? "Ninguno" : !current ? "Consultando…" : current.error ? "Sin conexión" :
+    benefit.tipo ? tipos[benefit.tipo] : benefit.porcentaje ? "Aprobado" : "Ninguno";
+  return <div className={("rounded-pill px-3 py-2 mb-3 small fw-semibold " + (benefitColors[benefit?.tipo] || "bg-secondary-subtle text-secondary-emphasis"))}>
+    Beneficio activo: {name}{benefit?.porcentaje ? " · " + benefit.porcentaje + "%" : ""}
+  </div>;
+}
 
 function ProfileForm({ user, updateProfile, token }) {
   const [form, setForm] = useState(() => ({
@@ -20,10 +45,6 @@ function ProfileForm({ user, updateProfile, token }) {
   const [saving, setSaving] = useState(false);
   const [readingPhoto, setReadingPhoto] = useState(false);
   const [editing, setEditing] = useState(false);
-  const now = useNow();
-  const sixtyYearsAgo = new Date(now);
-  sixtyYearsAgo.setFullYear(sixtyYearsAgo.getFullYear() - 60);
-  const eligible = Boolean(user.fechaNac) && new Date(`${user.fechaNac}T00:00:00`) <= sixtyYearsAgo;
   const reset = () => {
     setForm(Object.fromEntries(Object.keys(form).map((key) => [key, user[key] || (key === "avatar" ? DEFAULT_AVATAR : "")])));
     setMessage(null);
@@ -74,7 +95,9 @@ function ProfileForm({ user, updateProfile, token }) {
           <p className="text-muted mb-2" style={{ overflowWrap: "anywhere" }}>{user.correo}</p>
           <span className="badge bg-primary-subtle text-primary align-self-center">{roleLabel(user.role)}</span>
           <hr />
+          <ProfileBenefit token={token} />
           <Link to="/mis-reservas" className="btn btn-outline-primary">Ver mis reservas</Link>
+          {token && <Link to="/solicitudes?nueva=beneficio" className="btn btn-outline-primary mt-2">Solicitar beneficio</Link>}
         </div>
       </aside>
       <div className="col-lg-8">
@@ -89,23 +112,17 @@ function ProfileForm({ user, updateProfile, token }) {
         {message && <div className={`alert ${message.success ? "alert-success" : "alert-danger"}`} role="alert">{message.text}</div>}
 
         {!editing && <>
-          <div className="d-flex align-items-center gap-3 flex-wrap mb-4">
-            <Avatar src={user.avatar} name={user.nombre} size={104} />
-            <div className="flex-grow-1"><h2 className="h5 fw-bold mb-1">{user.nombre} {user.apellidos}</h2><span className="badge bg-primary-subtle text-primary">{roleLabel(user.role)}</span></div>
-            {updateProfile && <button className="btn btn-primary" onClick={() => { reset(); setEditing(true); }}>Editar perfil</button>}
-          </div>
           <dl className="row g-3 mb-0">
             {[["Correo", user.correo], ["Región", user.region], ["Comuna", user.comuna], ["Dirección", user.direccion], ["Teléfono", user.telefono], ["Deporte favorito", user.deporteFavorito]].map(([label, value]) =>
               <div key={label} className="col-md-6"><dt className="small text-muted fw-normal">{label}</dt><dd className="fw-semibold mb-1" style={{ overflowWrap: "anywhere" }}>{value || "Sin registrar"}</dd></div>)}
           </dl>
+          {updateProfile && <button className="btn btn-primary align-self-start mt-4" onClick={() => { reset(); setEditing(true); }}>Editar perfil</button>}
         </>}
         {editing && <form onSubmit={submit}>
           <fieldset disabled={saving || readingPhoto}>
             <div className="d-flex align-items-center gap-4 flex-wrap border-bottom pb-4 mb-4">
               <Avatar src={form.avatar} name={user.nombre} size={104} />
               <div className="flex-grow-1">
-                <h2 className="h5 fw-bold mb-1">{user.nombre} {user.apellidos}</h2>
-                <span className="badge bg-primary-subtle text-primary mb-2">{roleLabel(user.role)}</span>
                 <label htmlFor="perfil-foto" className="form-label d-block small">Foto de perfil</label>
                 <input id="perfil-foto" type="file" accept="image/png,image/jpeg,image/webp" className="form-control form-control-sm" onChange={selectPhoto} />
                 <div className="d-flex align-items-center gap-3 mt-2"><small className="text-muted">PNG, JPG o WebP · Máximo 300 KB</small>
@@ -160,10 +177,8 @@ function ProfileForm({ user, updateProfile, token }) {
             <button className="btn btn-outline-secondary mt-4 ms-2" type="button" onClick={() => { reset(); setEditing(false); }}>Cancelar</button>
           </fieldset>
         </form>}
-        <Link to="/mis-reservas" className="mt-3">Ver mis reservas</Link>
         <Link to="/productos" className="mt-3">Ir al catálogo</Link>
       </div>
-      {token && <BenefitForm token={token} eligible={eligible} />}
       </div></div>
     </div>
   );
