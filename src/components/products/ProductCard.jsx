@@ -2,7 +2,7 @@ import { formatCLP } from "../../utils/format";
 
 function ProductCard({ product, inCart, onAdd }) {
   return (
-    <div className="card h-100 shadow-sm border-0">
+    <div className="card h-100 shadow-sm border-0 product-card rounded-4 overflow-hidden">
       <img
         src={product.imagen}
         className="card-img-top"
