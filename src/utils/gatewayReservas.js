@@ -25,6 +25,13 @@ async function api(path, token, { method = "GET", body, signal } = {}) {
       404: "No se encontró la cancha, la reserva o el servicio solicitado.",
       409: "La disponibilidad o el estado cambió. Actualiza la consulta e intenta nuevamente.",
     };
+    if (response.status === 422) {
+      const problem = await response.json().catch(() => null);
+      throw new Error(problem?.detail || problem?.message || "Tu cuenta tiene una restricción para reservar.", { cause: 422 });
+    }
+    if (response.status === 503) {
+      throw new Error("No se pudo verificar si puedes reservar. Intenta nuevamente.", { cause: 503 });
+    }
     throw new Error(messages[response.status] || "No se pudo completar la operación. Intenta nuevamente.", { cause: response.status });
   }
   return response.status === 204 ? undefined : response.json();

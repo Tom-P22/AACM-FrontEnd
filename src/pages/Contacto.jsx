@@ -47,6 +47,7 @@ function ContactForm({ user, token }) {
           ¿Tienes dudas sobre los recintos o las reservas? Escríbenos.
         </p>
 
+        {token && <Link to="/soporte" className="d-inline-block mb-3">Reportar un incidente en una cancha</Link>}
         {result && (
           <div className={`alert ${result.success ? "alert-success" : "alert-danger"}`} role="alert">
             {result.success ? `Consulta registrada correctamente. Código: ${String(result.item.id).slice(0, 8)}.` : result.message}

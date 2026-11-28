@@ -10,6 +10,8 @@ import ContentManager from "../components/admin/ContentManager";
 import StatCard from "../components/ui/StatCard";
 import Avatar from "../components/Avatar";
 import { roleLabel } from "../utils/permissions.js";
+import ReportsPanel from "../components/admin/ReportsPanel";
+import SupportTickets from "../components/SupportTickets";
 import MessagesPanel from "../components/admin/MessagesPanel";
 import { matchesQuery } from "../utils/filters.js";
 import { RequestList } from "./Solicitudes";
@@ -51,6 +53,10 @@ export default function Admin() {
     { id: "noticias", label: "Noticias", icon: "fa-newspaper", permission: "news:write" },
     { id: "usuarios", label: "Usuarios", icon: "fa-users", permission: "users:read" },
     { id: "ordenes", label: "Reservas", icon: "fa-calendar-check", permission: "reservations:manage" },
+    ...(usesBackend && user.role === "admin" ? [
+      { id: "reportes", label: "Reportes", icon: "fa-chart-column" },
+      { id: "incidentes", label: "Incidentes", icon: "fa-screwdriver-wrench" },
+    ] : []),
     { id: "consultas", label: "Consultas", icon: "fa-envelope", permission: "messages:read" },
   ].filter((item) => !item.permission || can(item.permission));
   const activeTab = tabs.some((item) => item.id === tab) ? tab : "dashboard";
@@ -98,6 +104,8 @@ export default function Admin() {
         {visibleUsers.length === 0 && (!usesBackend || loaded) && <p className="text-muted mt-3">No hay usuarios que coincidan con la búsqueda.</p>}
       </>}
       {activeTab === "ordenes" && can("reservations:manage") && <><h2 className="h4 fw-bold mb-4">Reservas</h2><ReservationList reservations={reservations} onCancel={handleCancel} showCustomer /></>}
+      {activeTab === "reportes" && <ReportsPanel token={token} user={user} />}
+      {activeTab === "incidentes" && <SupportTickets token={token} admin />}
       {activeTab === "consultas" && can("messages:read") && <>
         <h2 className="h4 fw-bold mb-4">Consultas recibidas</h2>
         {usesBackend && user.role === "admin" ? <>

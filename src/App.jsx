@@ -7,6 +7,7 @@ import Productos from "./pages/Productos";
 import Nosotros from "./pages/Nosotros";
 import Blogs from "./pages/Blogs";
 import Contacto from "./pages/Contacto";
+import Soporte from "./pages/Soporte";
 import Carrito from "./pages/Carrito";
 import Login from "./pages/Login";
 import Registro from "./pages/Registro";
@@ -33,6 +34,7 @@ function App() {
                   <Route path="/nosotros" element={<Nosotros />} />
                   <Route path="/blogs" element={<Blogs />} />
                   <Route path="/contacto" element={<Contacto />} />
+                  <Route path="/soporte" element={<Soporte />} />
                   <Route path="/carrito" element={<Carrito />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/recuperar-clave" element={<RecuperarClave />} />
