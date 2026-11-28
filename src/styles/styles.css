@@ -110,3 +110,11 @@
     .print-receipt .table-responsive { overflow: visible; }
     .print-receipt tr { break-inside: avoid; }
 }
+
+.news-dialog { width: min(94vw, 1040px); }
+.news-detail-image { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: var(--bs-light); }
+.ticket-dialog { width: min(94vw, 760px); }
+.ticket-log { height: clamp(180px, 34vh, 340px); overflow-y: auto; overscroll-behavior: contain; }
+.ticket-bubble { max-width: 80%; min-width: 0; overflow-wrap: anywhere; }
+.ticket-text { white-space: pre-wrap; }
+.ticket-image { max-height: 150px; object-fit: contain; }

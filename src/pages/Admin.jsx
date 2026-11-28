@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useContent } from "../context/ContentContext";
+import { useContent } from "../context/catalogContext.js";
 import { useReservations } from "../context/ReservationContext";
 import Header from "../components/layout/Header";
 import Footer from "../components/layout/Footer";
@@ -10,16 +10,40 @@ import ContentManager from "../components/admin/ContentManager";
 import StatCard from "../components/ui/StatCard";
 import Avatar from "../components/Avatar";
 import { roleLabel } from "../utils/permissions.js";
+import ReportsPanel from "../components/admin/ReportsPanel";
+import CourtRatings from "../components/admin/CourtRatings";
+import { InfractionsPanel } from "../components/Infractions";
+import ManageBenefit from "../components/admin/ManageBenefit";
 import MessagesPanel from "../components/admin/MessagesPanel";
 import { matchesQuery } from "../utils/filters.js";
+import { RequestList } from "./Solicitudes";
+import { listGatewayUsers } from "../utils/gatewayAuth";
 
 export default function Admin() {
-  const { users, user, isAuthenticated, canAccessAdmin, can } = useAuth();
+  const { users, user, token, usesBackend, isAuthenticated, canAccessAdmin, can } = useAuth();
   const { products, news } = useContent();
-  const { reservations, cancelReservation } = useReservations();
+  const { reservations, cancelReservation, messages } = useReservations();
   const [tab, setTab] = useState("dashboard");
   const [notice, setNotice] = useState(null);
   const [userQuery, setUserQuery] = useState("");
+  const [benefitAccount, setBenefitAccount] = useState(null);
+  const canManageBenefits = usesBackend && user?.role === "admin";
+  const [directory, setDirectory] = useState(null);
+  const [directoryError, setDirectoryError] = useState("");
+  const [directoryRetry, setDirectoryRetry] = useState(0);
+  const [consultationSource, setConsultationSource] = useState("municipal");
+  const canLoadDirectory = usesBackend && isAuthenticated && canAccessAdmin && can("users:read");
+  useEffect(() => {
+    if (!canLoadDirectory || !token) return;
+    const controller = new AbortController();
+    listGatewayUsers(token, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) { setDirectory({ token, result }); setDirectoryError(""); } })
+      .catch((error) => { if (!controller.signal.aborted) setDirectoryError(error.message); });
+    return () => controller.abort();
+  }, [canLoadDirectory, directoryRetry, token]);
+  const loaded = directory?.token === token && directory !== null;
+  const allUsers = usesBackend ? (loaded ? directory.result : []) : users;
+  const visibleUsers = allUsers.filter((account) => matchesQuery(userQuery, [account.nombre, account.apellidos, account.correo, account.run]));
 
   if (!isAuthenticated || !canAccessAdmin) return <div className="min-vh-100 bg-light"><Header /><main className="container py-5 text-center">
     <h1 className="h3">{isAuthenticated ? "Acceso restringido" : "Debes iniciar sesión para acceder al panel"}</h1>
@@ -33,6 +57,11 @@ export default function Admin() {
     { id: "noticias", label: "Noticias", icon: "fa-newspaper", permission: "news:write" },
     { id: "usuarios", label: "Usuarios", icon: "fa-users", permission: "users:read" },
     { id: "ordenes", label: "Reservas", icon: "fa-calendar-check", permission: "reservations:manage" },
+    ...(usesBackend && user.role === "admin" ? [
+      { id: "reportes", label: "Reportes", icon: "fa-chart-column" },
+      { id: "puntajes", label: "Puntaje de canchas", icon: "fa-star" },
+      { id: "infractores", label: "Usuarios infractores", icon: "fa-user-shield", permission: "users:read" },
+    ] : []),
     { id: "consultas", label: "Consultas", icon: "fa-envelope", permission: "messages:read" },
   ].filter((item) => !item.permission || can(item.permission));
   const activeTab = tabs.some((item) => item.id === tab) ? tab : "dashboard";
@@ -59,7 +88,7 @@ export default function Admin() {
         <div className="row g-3 mb-4">
           <div className="col-sm-6 col-xl-3"><StatCard icon="fa-volleyball" color="primary" number={products.filter((item) => item.active !== false).length} label="Productos publicados" /></div>
           <div className="col-sm-6 col-xl-3"><StatCard icon="fa-newspaper" color="info" number={news.filter((item) => item.active !== false).length} label="Noticias publicadas" /></div>
-          {can("users:read") && <div className="col-sm-6 col-xl-3"><StatCard icon="fa-users" color="success" number={users.length} label="Usuarios registrados" /></div>}
+          {can("users:read") && <div className="col-sm-6 col-xl-3"><StatCard icon="fa-users" color="success" number={usesBackend && !loaded ? "—" : allUsers.length} label="Usuarios registrados" /></div>}
           {can("reservations:manage") && <div className="col-sm-6 col-xl-3"><StatCard icon="fa-calendar-check" color="warning" number={reservations.filter((item) => item.status === "confirmada").length} label="Reservas confirmadas" /></div>}
         </div>
         <div className="card border-0 shadow-sm p-4"><h3 className="h5 fw-bold">Tu espacio de gestión</h3><p className="text-muted mb-3">Selecciona una sección para administrar el contenido al que tu cuenta tiene acceso.</p>
@@ -70,14 +99,34 @@ export default function Admin() {
       {activeTab === "noticias" && can("news:write") && <ContentManager key="news" type="news" />}
       {activeTab === "usuarios" && can("users:read") && <>
         <h2 className="h4 fw-bold mb-4">Usuarios registrados</h2>
+        {usesBackend && !loaded && !directoryError && <p role="status">Cargando usuarios.</p>}
+        {usesBackend && directoryError && <p className="alert alert-warning" role="alert">{directoryError} <button className="btn btn-link" onClick={() => { setDirectoryError(""); setDirectoryRetry((n) => n + 1); }}>Reintentar</button></p>}
         <div className="mb-3"><label htmlFor="usuario-buscar" className="form-label">Buscar nombre, correo o RUT</label><input id="usuario-buscar" type="search" className="form-control" value={userQuery} onChange={(event) => setUserQuery(event.target.value)} /></div>
         <div className="card border-0 shadow-sm overflow-hidden"><div className="table-responsive"><table className="table align-middle mb-0 admin-table">
-          <thead className="table-light"><tr><th scope="col">Usuario</th><th scope="col">RUT</th><th scope="col">Correo</th><th scope="col">Comuna</th><th scope="col">Permisos</th></tr></thead>
-          <tbody>{users.filter((account) => matchesQuery(userQuery, [account.nombre, account.apellidos, account.correo, account.run])).map((account) => <tr key={account.id}><td><div className="d-flex gap-2 align-items-center"><Avatar src={account.avatar} name={account.nombre} size={36} /><span>{account.nombre} {account.apellidos}</span></div></td><td>{account.run}</td><td>{account.correo}</td><td>{account.comuna}</td><td><span className="badge bg-primary-subtle text-primary">{roleLabel(account.role)}</span></td></tr>)}</tbody>
+          <thead className="table-light"><tr><th scope="col">Usuario</th><th scope="col">RUT</th><th scope="col">Correo</th><th scope="col">Comuna</th><th scope="col">Permisos</th>{canManageBenefits && <th scope="col">Beneficios</th>}</tr></thead>
+          <tbody>{visibleUsers.map((account) => <tr key={account.id}><td><div className="d-flex gap-2 align-items-center"><Avatar src={account.avatar} name={account.nombre} size={36} /><span>{account.nombre} {account.apellidos}</span></div></td><td>{account.run}</td><td>{account.correo}</td><td>{account.comuna || (account.id === user.id && user.comuna) || "—"}</td><td><span className="badge bg-primary-subtle text-primary">{roleLabel(account.role)}</span></td>
+            {canManageBenefits && <td><button type="button" className="btn btn-outline-primary btn-sm" onClick={() => setBenefitAccount(account)}>Gestionar beneficios</button></td>}</tr>)}</tbody>
         </table></div></div>
+        {canManageBenefits && benefitAccount && <ManageBenefit key={benefitAccount.id} account={benefitAccount} token={token} onClose={() => setBenefitAccount(null)} />}
+        {visibleUsers.length === 0 && (!usesBackend || loaded) && <p className="text-muted mt-3">No hay usuarios que coincidan con la búsqueda.</p>}
       </>}
       {activeTab === "ordenes" && can("reservations:manage") && <><h2 className="h4 fw-bold mb-4">Reservas</h2><ReservationList reservations={reservations} onCancel={handleCancel} showCustomer /></>}
-      {activeTab === "consultas" && can("messages:read") && <MessagesPanel />}
+      {activeTab === "reportes" && <ReportsPanel token={token} user={user} />}
+      {activeTab === "puntajes" && <CourtRatings token={token} />}
+      {activeTab === "infractores" && <InfractionsPanel token={token} users={allUsers} />}
+      {activeTab === "consultas" && can("messages:read") && <>
+        <h2 className="h4 fw-bold mb-4">Consultas recibidas</h2>
+        {usesBackend && user.role === "admin" ? <>
+          {messages.length > 0 && <div className="mb-3">
+            <label htmlFor="consultas-origen" className="form-label">Origen de las consultas</label>
+            <select id="consultas-origen" className="form-select w-auto" value={consultationSource} onChange={(event) => setConsultationSource(event.target.value)}>
+              <option value="municipal">Solicitudes de vecinos</option>
+              <option value="local">Consultas de este navegador</option>
+            </select>
+          </div>}
+          {consultationSource === "local" && messages.length > 0 ? <MessagesPanel /> : <RequestList token={token} admin />}
+        </> : <MessagesPanel />}
+      </>}
     </main>
     <Footer />
   </div>;

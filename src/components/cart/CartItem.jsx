@@ -20,11 +20,12 @@ function CartItem({ item, onRemove, onQuantityChange }) {
           <span className="badge bg-primary-subtle text-primary">
             {item.categoria}
           </span>
-          <div className="d-flex align-items-center gap-2 mt-2">
+          {item.date && <div className="small text-muted mt-2">{item.date} · {item.hours?.join(", ")}</div>}
+          {onQuantityChange ? <div className="d-flex align-items-center gap-2 mt-2">
             <button className="btn btn-sm btn-outline-secondary" aria-label={`Reducir cantidad de ${item.nombre}`} onClick={() => onQuantityChange(item, item.quantity - 1)}>−</button>
             <span>Cantidad: {item.quantity}</span>
             <button className="btn btn-sm btn-outline-secondary" disabled={item.quantity >= capacity(item)} aria-label={`Aumentar cantidad de ${item.nombre}`} onClick={() => onQuantityChange(item, item.quantity + 1)}>+</button>
-          </div>
+          </div> : <div className="small mt-2">Cantidad: {item.quantity}{item.courtId ? " bloques" : ""}</div>}
         </div>
         <div className="text-end">
           <div className="fw-bold text-success fs-5">

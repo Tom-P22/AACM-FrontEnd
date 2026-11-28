@@ -1,13 +1,15 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { calculateTotals, createCartStore, emptyCart, reconcileItems } from "../utils/cart.js";
 import { browserStorage } from "../utils/storage.js";
-import { useContent } from "./ContentContext";
+import { useContent } from "./catalogContext.js";
+import { useAuth } from "./AuthContext";
 
 const CartContext = createContext();
 
 export function CartProvider({ children }) {
-  const { products, store: contentStore } = useContent();
-  const [store] = useState(() => createCartStore(browserStorage, () => contentStore.load().products));
+  const { cartProducts: products } = useContent();
+  const { usesBackend } = useAuth();
+  const store = useMemo(() => createCartStore(browserStorage, () => products, { deferGatewayProducts: usesBackend }), [products, usesBackend]);
   const [state, setState] = useState(() => {
     try { return { value: store.load(), error: "" }; }
     catch (error) { return { value: emptyCart(), error: error.message }; }
@@ -27,8 +29,11 @@ export function CartProvider({ children }) {
   const items = reconcileItems(state.value.items, products);
   const value = {
     cart: items, items, coupon, date, time, ...calculateTotals(items, coupon, products),
+    waitingForCatalog: state.value.items.some((item) => typeof item.id === "string" &&
+      !products.some((product) => product.id === item.id)),
     discountApplied: coupon !== "", cartError: state.error,
     updateQuantity: (product, quantity) => mutate(() => store.setQuantity(product.id, quantity)),
+    setBlocks: (product, date, hours, quantity) => mutate(() => store.setBlocks(product.id, date, hours, quantity)),
     addToCart: (product) => mutate(() => store.add(product.id)),
     removeFromCart: (id) => mutate(() => store.setQuantity(id, 0)),
     clearCart: () => mutate(() => store.clear()),

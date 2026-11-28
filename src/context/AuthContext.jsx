@@ -1,21 +1,25 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createLocalAuth } from "../utils/localAuth.js";
+import { createGatewayAuth } from "../utils/gatewayAuth.js";
 import { browserStorage } from "../utils/storage.js";
 import { seedExampleAccounts } from "../utils/seedAccounts.js";
 import { hasPermission } from "../utils/permissions.js";
 
 const AuthContext = createContext();
+const usesBackend = import.meta.env.MODE === "api";
 
 export function AuthProvider({ children }) {
   const [state, setState] = useState({ user: null, users: [] });
   const [loading, setLoading] = useState(true);
   const [storageError, setStorageError] = useState("");
-  const [auth] = useState(() => createLocalAuth(browserStorage, window.crypto));
+  const [auth] = useState(() => usesBackend
+    ? createGatewayAuth(window.sessionStorage)
+    : createLocalAuth(browserStorage, window.crypto));
   const initialization = useRef(null);
 
   useEffect(() => {
     let active = true;
-    initialization.current ??= seedExampleAccounts(browserStorage, window.crypto);
+    initialization.current ??= usesBackend ? auth.load() : seedExampleAccounts(browserStorage, window.crypto);
     initialization.current.then((next) => { if (active) setState(next); })
       .catch((error) => { if (active) setStorageError(error.message); })
       .finally(() => { if (active) setLoading(false); });
@@ -36,7 +40,7 @@ export function AuthProvider({ children }) {
   const logout = () => {
     try {
       auth.logout();
-      setState((prev) => ({ ...prev, user: null }));
+      setState((prev) => ({ ...prev, user: null, token: null }));
       setStorageError("");
       return { success: true };
     } catch (error) {
@@ -46,7 +50,7 @@ export function AuthProvider({ children }) {
   };
 
   const value = {
-    ...state, loading,
+    ...state, loading, usesBackend,
     register: (data) => run(() => auth.register(data)),
     login: (correo, password) => run(() => auth.login(correo, password)),
     updateProfile: (data) => run(() => auth.updateProfile(state.user?.id, data)),

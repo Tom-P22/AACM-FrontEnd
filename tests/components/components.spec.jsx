@@ -11,12 +11,14 @@ import ContentEditor from "../../src/components/admin/ContentEditor.jsx";
 import Contacto from "../../src/pages/Contacto.jsx";
 import Perfil from "../../src/pages/Perfil.jsx";
 import Blogs from "../../src/pages/Blogs.jsx";
+import Home from "../../src/pages/Home.jsx";
+import { RequestList } from "../../src/pages/Solicitudes.jsx";
 import { hasPermission } from "../../src/utils/permissions.js";
 
 // Los componentes y sus estados son reales; los contextos aíslan la persistencia.
 const mocks = vi.hoisted(() => ({ auth: {}, content: {}, reservations: {} }));
 vi.mock("../../src/context/AuthContext.jsx", () => ({ useAuth: () => mocks.auth }));
-vi.mock("../../src/context/ContentContext.jsx", () => ({ useContent: () => mocks.content }));
+vi.mock("../../src/context/catalogContext.js", () => ({ useContent: () => mocks.content }));
 vi.mock("../../src/context/ReservationContext.jsx", () => ({ useReservations: () => mocks.reservations }));
 
 const renderPage = (element) => render(element, { wrapper: MemoryRouter });
@@ -165,4 +167,67 @@ describe("DSY1104 — diez pruebas unitarias de componentes React con Vitest", (
     expect(cancel).toHaveBeenCalledExactlyOnceWith("reserva-001");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+});
+
+it("publica la cancha real y recarga el catálogo de recintos", async () => {
+  const operator = userEvent.setup();
+  const refreshCatalog = vi.fn();
+  const onSaved = vi.fn();
+  mocks.auth = { user: { role: "admin" }, usesBackend: true, token: "demo" };
+  mocks.content = { refreshCatalog, catalog: { courts: [] } };
+  const request = vi.fn(async (url) => url.endsWith("/recintos")
+    ? Response.json([{ id: 3, nombre: "Estadio municipal" }])
+    : Response.json({ idCancha: 41 }, { status: 201 }));
+  vi.stubGlobal("fetch", request);
+  try {
+    renderPage(<ContentEditor type="products" onClose={() => {}} onSaved={onSaved} />);
+    await operator.selectOptions(screen.getByLabelText(/Categoría/), "Canchas");
+    await operator.type(screen.getByLabelText(/Nombre/), "Nueva cancha");
+    await operator.type(screen.getByLabelText(/Capacidad/), "12");
+    await operator.type(screen.getByLabelText(/Dirección/), "Calle municipal 90");
+    await screen.findByRole("option", { name: "Estadio municipal" });
+    await operator.selectOptions(screen.getByLabelText(/Recinto municipal/), "3");
+    await operator.click(screen.getByRole("button", { name: "Publicar cancha" }));
+    expect(onSaved).toHaveBeenCalledOnce();
+    expect(refreshCatalog).toHaveBeenCalledOnce();
+    expect(request.mock.calls[1][0]).toBe("/api/v1/canchas");
+    expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({ recintoId: 3, capacidad: 12, nombre: "Nueva cancha" });
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("filtra las solicitudes municipales por estado y contenido", async () => {
+  const operator = userEvent.setup();
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json([
+    { id: 1, tipo: "CONTACTO", estado: "PENDIENTE", nombre: "Vecino Nuevo", mensaje: "Arriendo" },
+    { id: 2, tipo: "CONTACTO", estado: "RESPONDIDA", nombre: "Vecino Anterior", cerrada: "2026-11-28", mensaje: "Horario" },
+  ])));
+  try {
+    renderPage(<RequestList admin token="demo" />);
+    await screen.findByRole("button", { name: /Vecino Nuevo/ });
+    await operator.selectOptions(screen.getByLabelText("Estado"), "CERRADA");
+    expect(screen.queryByRole("button", { name: /Vecino Nuevo/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Vecino Anterior/ })).toBeInTheDocument();
+    await operator.type(screen.getByRole("searchbox"), "arriendo");
+    expect(screen.getByText("No hay solicitudes que coincidan con los filtros.")).toBeInTheDocument();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("reúne solicitudes e incidentes con el mismo número en la misma bandeja", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url) => url.includes("/soporte/")
+    ? Response.json([{ idTicket: 2, idUsuario: 7, idCancha: 1, tipoIncidente: "ILUMINACION", descripcion: "Luz apagada", estado: "ABIERTO" }])
+    : Response.json([{ id: 2, tipo: "CONTACTO", estado: "PENDIENTE", nombre: "Vecino" }])));
+  try {
+    renderPage(<RequestList token="demo" userId={7} />);
+    expect(await screen.findByRole("button", { name: /Consulta de contacto #2/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Incidente de cancha #2/ })).toBeInTheDocument();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("muestra en Inicio las canchas del catálogo municipal con su tarifa", () => {
+  mocks.content = { news: [], catalog: {}, products: [{ id: 1, nombre: "Cancha antigua de demo" }],
+    catalogProducts: [{ id: "cancha-5", nombre: "Cancha municipal", categoria: "Canchas", precio: 15000, imagen: "/img/Cancha.jpg" }] };
+  renderPage(<Home />);
+  expect(screen.getByRole("heading", { name: "Cancha municipal" })).toBeInTheDocument();
+  expect(screen.queryByText("Cancha antigua de demo")).toBeNull();
+  expect(screen.getByText(/15.000/)).toBeInTheDocument();
 });

@@ -1,18 +1,26 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { EXAMPLE_ACCOUNTS } from "../data/accounts.js";
 import { hasPermission, roleLabel } from "../utils/permissions.js";
+import { isWebpayOrder } from "../utils/gatewayWebpay";
 
 function Login() {
-  const { login, user } = useAuth();
+  const { login, user, usesBackend } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  if (user) return <Navigate to={hasPermission(user, "admin:access") ? "/admin" : "/perfil"} replace />;
+  const destination = (account) => {
+    if (usesBackend && isWebpayOrder(state?.webpayOrder)) return `/carrito?webpay=${state.webpayOrder}`;
+    if (state?.returnToCart) return "/carrito";
+    if (state?.returnToCatalog === true) return "/productos";
+    return hasPermission(account, "admin:access") ? "/admin" : "/perfil";
+  };
+  if (user) return <Navigate to={destination(user)} replace />;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -22,7 +30,7 @@ function Login() {
     const result = await login(correo, password);
     setSubmitting(false);
     if (result.success) {
-      navigate(hasPermission(result.user, "admin:access") ? "/admin" : "/perfil", { replace: true });
+      navigate(destination(result.user), { replace: true });
     } else {
       setError(result.message);
     }
@@ -39,7 +47,9 @@ function Login() {
           </p>
         </div>
 
+        {state?.registered && <div className="alert alert-success" role="status">Cuenta creada. Ya puedes iniciar sesión.</div>}
         {error && <div className="alert alert-danger" role="alert">{error}</div>}
+        {usesBackend && <Link to="/recuperar-clave" className="d-block mb-3">Olvidé mi contraseña</Link>}
         <form id="form-login" onSubmit={handleSubmit}>
           <div className="mb-3">
             <label htmlFor="login-correo" className="form-label fw-semibold">
@@ -86,14 +96,14 @@ function Login() {
             {submitting ? "Ingresando…" : "Ingresar"}
           </button>
         </form>
-        <details className="border-top pt-3 mt-3 example-accounts">
+        {!usesBackend && <details className="border-top pt-3 mt-3 example-accounts">
           <summary className="fw-semibold text-primary">Accesos disponibles</summary>
           <div className="d-grid gap-2 mt-3">{EXAMPLE_ACCOUNTS.map((account) => <div key={account.correo} className="rounded border p-3">
             <span className="badge bg-primary-subtle text-primary mb-2">{roleLabel(account.role)}</span>
             <div className="small">{account.correo}</div><div className="small text-muted">Contraseña: {account.password}</div>
             <button type="button" className="btn btn-outline-primary btn-sm mt-2" disabled={submitting} onClick={() => { setCorreo(account.correo); setPassword(account.password); setError(""); }}>Usar cuenta de {roleLabel(account.role).toLowerCase()}</button>
           </div>)}</div>
-        </details>
+        </details>}
 
         <div className="text-center mt-3 small">
           ¿No tienes cuenta?{" "}

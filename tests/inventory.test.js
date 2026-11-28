@@ -24,11 +24,12 @@ test("no se reduce stock por debajo de las reservas confirmadas", () => {
   assert.throws(() => content.saveProduct({ role: "admin" }, { ...original, stock: 4 }), /comprometidas/);
   assert.equal(content.saveProduct({ role: "admin" }, { ...original, stock: 5 }).products[3].stock, 5);
 });
-test("cambios de stock ajustan cantidades y retiran agotados del carrito", () => {
+test("el carrito ajusta las cantidades y retira artículos archivados", () => {
   const storage = memoryStorage(); const content = createContentStore(storage); const cart = createCartStore(storage, () => content.load().products);
   cart.setQuantity(4, 8); const original = content.load().products[3];
   content.saveProduct({ role: "admin" }, { ...original, stock: 3 }); assert.equal(cart.load().items[0].quantity, 3);
-  content.saveProduct({ role: "admin" }, { ...original, stock: 0 }); assert.equal(cart.load().items.length, 0);
+  assert.throws(() => content.saveProduct({ role: "admin" }, { ...original, stock: 0 }), /al menos 1/);
+  content.toggleProduct({ role: "admin" }, 4); assert.equal(cart.load().items.length, 0);
 });
 test("stock negativo, fraccionario o superior a la capacidad de una cancha se rechaza", () => {
   const store = createContentStore(memoryStorage()); const product = store.load().products[0];

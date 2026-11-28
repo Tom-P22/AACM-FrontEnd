@@ -11,6 +11,7 @@ function CartSummary({
   discountApplied,
   onCheckout,
   disabled,
+  checkoutLabel = "Confirmar reserva",
 }) {
   return (
     <div className="card shadow-sm p-4">
@@ -61,9 +62,9 @@ function CartSummary({
         disabled={disabled}
         onClick={onCheckout}
       >
-        <i className="fa-solid fa-calendar-check me-2"></i> Confirmar reserva
+        <i className="fa-solid fa-calendar-check me-2"></i> {checkoutLabel}
       </button>
-      <p className="small text-muted mt-2 mb-0">El total corresponde al bloque de 60 minutos.</p>
+      <p className="small text-muted mt-2 mb-0">Cada bloque dura 60 minutos.</p>
     </div>
   );
 }

@@ -46,7 +46,7 @@ function Header() {
             </li>
             <li className="nav-item">
               <NavLink className="nav-link" to="/productos">
-                <i className="fa-solid fa-volleyball me-1"></i> Canchas e Equipamiento
+                  <i className="fa-solid fa-volleyball me-1"></i> Canchas y equipamiento
               </NavLink>
             </li>
             <li className="nav-item">
@@ -71,7 +71,7 @@ function Header() {
               to="/carrito"
               className="btn btn-light rounded-pill position-relative fw-semibold px-3"
             >
-              <i className="fa-solid fa-cart-shopping me-1"></i> Reservas
+              <i className="fa-solid fa-cart-shopping me-1"></i> Carrito
               {count > 0 && (
                 <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
                   {count}
@@ -88,6 +88,7 @@ function Header() {
                 <ul className="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="account-menu">
                   <li><Link to="/perfil" className="dropdown-item">Mi perfil</Link></li>
                   <li><Link to="/mis-reservas" className="dropdown-item">Mis reservas</Link></li>
+                   <li><Link to="/solicitudes" className="dropdown-item">Mis solicitudes</Link></li>
                   {canAccessAdmin && <li><Link to="/admin" className="dropdown-item">Administración</Link></li>}
                   <li><hr className="dropdown-divider" /></li>
                   <li><button className="dropdown-item text-danger" onClick={logout}>Cerrar sesión</button></li>

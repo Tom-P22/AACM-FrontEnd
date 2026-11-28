@@ -22,19 +22,21 @@ function Registro() {
     region: "",
     comuna: "",
     direccion: "",
+    telefono: "",
     password: "",
     confirmPassword: "",
   });
   const [errors, setErrors] = useState({});
   const [errorGeneral, setErrorGeneral] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const { register, isAuthenticated } = useAuth();
+  const { register, isAuthenticated, usesBackend } = useAuth();
   const navigate = useNavigate();
 
   const comunas = form.region ? REGIONES_COMUNAS[form.region] || [] : [];
   const maxFechaNac = fechaMaxima18Anos();
 
   if (isAuthenticated) return <Navigate to="/perfil" replace />;
+  if (!register) return <Navigate to="/login" replace />;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -76,9 +78,9 @@ function Registro() {
     // Correo
     if (!form.correo.trim()) {
       e.correo = "El correo es obligatorio";
-    } else if (!validarCorreo(form.correo)) {
+    } else if (usesBackend ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.correo.trim()) : !validarCorreo(form.correo)) {
       e.correo =
-        "Solo se permiten correos @gmail.com, @admin.com o @duoc.cl";
+        usesBackend ? "Ingresa un correo válido." : "Solo se permiten correos @gmail.com, @admin.com o @duoc.cl";
     }
 
     // Fecha de nacimiento
@@ -128,7 +130,7 @@ function Registro() {
     const result = await register(datos);
     setSubmitting(false);
     if (result.success) {
-      navigate("/perfil", { replace: true });
+      navigate(usesBackend ? "/login" : "/perfil", { replace: true, state: usesBackend ? { registered: true } : null });
     } else {
       // Correo o RUT duplicado
       setErrorGeneral(result.message);
@@ -319,6 +321,11 @@ function Registro() {
               )}
             </div>
 
+            <div className="col-md-6">
+              <label htmlFor="registro-telefono" className="form-label fw-semibold">Teléfono</label>
+              <input id="registro-telefono" name="telefono" type="tel" autoComplete="tel" maxLength={30}
+                className="form-control" value={form.telefono} onChange={handleChange} />
+            </div>
             {/* Password */}
             <div className="col-md-6">
               <label htmlFor="registro-password" className="form-label fw-semibold">Contraseña *</label>
