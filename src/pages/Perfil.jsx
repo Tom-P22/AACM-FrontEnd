@@ -177,7 +177,6 @@ function ProfileForm({ user, updateProfile, token }) {
             <button className="btn btn-outline-secondary mt-4 ms-2" type="button" onClick={() => { reset(); setEditing(false); }}>Cancelar</button>
           </fieldset>
         </form>}
-        <Link to="/productos" className="mt-3">Ir al catálogo</Link>
       </div>
       </div></div>
     </div>
