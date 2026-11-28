@@ -15,12 +15,26 @@
    ========================================================================== */
 
 .hero-banner {
+    background-image: linear-gradient(
+        135deg,
+        rgba(8, 24, 48, 0.85),
+        rgba(8, 24, 48, 0.55)
+    ), url('/img/CanchaSintetica.jpg');
 
-    background-image: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)), 
-                      url('/img/CanchaSintetica.jpg');
     background-size: cover;
     background-position: center;
     border-bottom: 4px solid #0d6efd;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.hero-banner h1 {
+    letter-spacing: -0.025em;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.hero-banner p {
+    line-height: 1.6;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 /* ==========================================================================
@@ -118,3 +132,124 @@
 .ticket-bubble { max-width: 80%; min-width: 0; overflow-wrap: anywhere; }
 .ticket-text { white-space: pre-wrap; }
 .ticket-image { max-height: 150px; object-fit: contain; }
+
+/* ==========================================================================
+   MEJORAS VISUALES DE BOTONES
+   ========================================================================== */
+
+.btn {
+    border-radius: 0.65rem;
+    font-weight: 600;
+    transition: background-color 0.2s ease,
+                border-color 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+.btn:not(:disabled):not(.disabled):hover {
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+}
+
+.btn:not(:disabled):not(.disabled):active {
+    box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn {
+        transition: none;
+    }
+}
+
+/* ==========================================================================
+   MEJORAS VISUALES DE TARJETAS DEL CATALOGO
+   ========================================================================== */
+
+.product-card {
+    transition: transform 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+.product-card .card-body {
+    padding: 1.25rem;
+}
+
+.product-card .card-title {
+    line-height: 1.4;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .product-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12) !important;
+    }
+}
+
+.product-card:focus-within {
+    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.2) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .product-card {
+        transition: none;
+    }
+
+    .product-card:hover {
+        transform: none;
+    }
+}
+
+/* ==========================================================================
+   MEJORAS DE ACCESIBILIDAD Y NAVEGACION POR TECLADO
+   ========================================================================== */
+
+.btn:focus-visible,
+.nav-link:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible {
+    outline: 3px solid #0d6efd;
+    outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+    .btn:focus-visible,
+    .nav-link:focus-visible,
+    .form-control:focus-visible,
+    .form-select:focus-visible,
+    .form-check-input:focus-visible {
+        outline-color: Highlight;
+    }
+}
+
+/* ==========================================================================
+   OPTIMIZACION PARA DISPOSITIVOS MOVILES
+   ========================================================================== */
+
+@media (max-width: 575.98px) {
+
+    .hero-banner h1 {
+        font-size: clamp(1.75rem, 6vw, 2.25rem);
+    }
+
+    .hero-banner p {
+        font-size: 1rem;
+        line-height: 1.5;
+    }
+
+    .product-card .card-body {
+        padding: 1rem;
+    }
+
+    .product-card .card-title {
+        overflow-wrap: anywhere;
+    }
+
+    .product-card .btn {
+        min-height: 44px;
+        white-space: normal;
+    }
+
+    .product-card .badge {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
