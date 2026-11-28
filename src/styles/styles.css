@@ -118,3 +118,29 @@
 .ticket-bubble { max-width: 80%; min-width: 0; overflow-wrap: anywhere; }
 .ticket-text { white-space: pre-wrap; }
 .ticket-image { max-height: 150px; object-fit: contain; }
+
+/* ==========================================================================
+   MEJORAS VISUALES DE BOTONES
+   ========================================================================== */
+
+.btn {
+    border-radius: 0.65rem;
+    font-weight: 600;
+    transition: background-color 0.2s ease,
+                border-color 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+.btn:not(:disabled):not(.disabled):hover {
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+}
+
+.btn:not(:disabled):not(.disabled):active {
+    box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn {
+        transition: none;
+    }
+}
