@@ -8,6 +8,7 @@ import { useReservations } from "../context/ReservationContext";
 import { createCartBookings } from "../utils/gatewayReservas";
 import { confirmWebpay, isWebpayOrder, openWebpay } from "../utils/gatewayWebpay";
 import { solicitar } from "../utils/gatewaySolicitudes";
+import { municipalRequest } from "../utils/gatewayMunicipal";
 import { CART_KEY } from "../utils/cart";
 
 export default function Carrito() {
@@ -76,6 +77,21 @@ export default function Carrito() {
       if (cart.items.some((item) => item.date !== first.date || item.hours[0] !== first.hours[0])) {
         setMessage({ success: false, text: "Reserva los implementos de cada bloque por separado." });
         return;
+      }
+      if (usesBackend) {
+        setSubmitting(true);
+        try {
+          const decision = await municipalRequest(token, "restricciones/validar", {
+            method: "POST", body: { idUsuario: user.id, fechaReserva: first.date },
+          });
+          if (!decision.aprobado) {
+            setMessage({ success: false, text: decision.mensaje || "Tu cuenta tiene una restricción para arrendar." });
+            return;
+          }
+        } catch (error) {
+          setMessage({ success: false, text: error.message });
+          return;
+        } finally { setSubmitting(false); }
       }
       const result = createReservation({ items: cart.items, coupon: cart.coupon, date: first.date, time: first.hours[0] });
       if (result.success) cart.clearCart();
