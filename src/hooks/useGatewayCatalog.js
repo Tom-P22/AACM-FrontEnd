@@ -18,9 +18,10 @@ function equipmentProduct(item, localProducts) {
   const clothing = /peto|camiseta|indumentaria/.test(name);
   return {
     id: `implemento-${item.id}`,
+    equipmentId: item.id,
     nombre: item.nombre,
     categoria: reference?.categoria ?? (clothing ? "Indumentaria" : "Implementos"),
-    precio: item.precio,
+    precio: Number.isFinite(item.precio) ? Math.round(item.precio) : null,
     imagen: reference?.imagen ?? (clothing ? "/img/PetosDeportivos.jpg" : /tenis|raqueta/.test(name) ? "/img/RaquetasPelotasTenis.jpg" : "/img/BalonFutbolN5.jpg"),
     descripcion: item.idRecinto ? `Recinto municipal N.º ${item.idRecinto}` : "",
     stock: item.stockDisponible,
@@ -86,9 +87,9 @@ export function useGatewayCatalog(usesBackend, localProducts) {
       capacidad: court.capacidad,
       tipoDeCancha: court.tipoDeCancha,
     })),
-    ...equipment.items.filter((item) => !managed.some((product) => sameName(item, product)))
-      .map((item) => equipmentProduct(item, localProducts)),
-    ...managed.filter((product) => !catalog.courts.some((court) => sameName(court, product))),
+    ...equipment.items.map((item) => equipmentProduct(item, localProducts)),
+    ...managed.filter((product) => !catalog.courts.some((court) => sameName(court, product)) &&
+      !equipment.items.some((item) => sameName(item, product))),
     ...((equipment.loading || equipment.error) ? localProducts.filter((product) =>
       product.categoria !== "Canchas" && !managed.includes(product)) : []),
   ] : localProducts;

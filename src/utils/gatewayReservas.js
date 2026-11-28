@@ -53,9 +53,14 @@ export function createBooking(details, token) {
   return api(reservas, token, { method: "POST", body: bookingDetails(details) });
 }
 
-export function createCartBookings(details, token) {
-  if (details.length === 1 && !details[0].coupon) return createBooking(details[0], token);
-  return api(`${reservas}/carrito`, token, { method: "POST", body: { reservas: details.map(bookingDetails) } });
+export function createCartBookings(details, token, equipment = []) {
+  if (details.length === 1 && !details[0].coupon && !equipment.length) return createBooking(details[0], token);
+  const implementos = equipment.map(({ equipmentId, quantity, date, hours }) => ({
+    idImplemento: equipmentId, cantidad: quantity, fecha: date, hora: hours[0],
+  }));
+  return api(reservas + "/carrito", token, {
+    method: "POST", body: { reservas: details.map(bookingDetails), ...(implementos.length && { implementos }) },
+  });
 }
 
 export function listBookings(userId, token, signal) {

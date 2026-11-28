@@ -10,6 +10,14 @@ import { formatCLP } from "../utils/format";
 import { cancelBooking, listBookings } from "../utils/gatewayReservas";
 import { isWebpayOrder } from "../utils/gatewayWebpay";
 
+function EquipmentList({ items }) {
+  return <ul className="small mb-2">
+    {items.map(({ idImplemento, nombre, cantidad, fecha, hora }) =>
+      <li key={[idImplemento, fecha, hora].join("/")}>{cantidad} × {nombre} · {fecha} · {hora.slice(0, 5)}</li>
+    )}
+  </ul>;
+}
+
 function GatewayReceipt({ booking, onClose }) {
   return <Dialog title="Comprobante de reserva" onClose={onClose}>
     <div className="print-receipt">
@@ -18,8 +26,12 @@ function GatewayReceipt({ booking, onClose }) {
       <dl>
         <dt>Cancha</dt><dd>{booking.nombreCanchaForaneo}</dd>
         <dt>Fecha y horario</dt><dd>{booking.fechaReserva} · {booking.horaInicio.slice(0, 5)}–{booking.horaFin.slice(0, 5)}</dd>
+        {booking.implementos?.length > 0 && <>
+          <dt>Equipamiento</dt>
+          <dd><EquipmentList items={booking.implementos} /></dd>
+        </>}
         <dt>Estado</dt><dd>{booking.estadoReserva}</dd>
-        <dt>Monto del bloque</dt><dd>{Number.isInteger(booking.montoPagado) ? formatCLP(booking.montoPagado) : "Monto histórico no disponible"}</dd>
+        <dt>{booking.implementos?.length ? "Monto de cancha y equipamiento" : "Monto del bloque"}</dt><dd>{Number.isInteger(booking.montoPagado) ? formatCLP(booking.montoPagado) : "Monto histórico no disponible"}</dd>
       </dl>
     </div>
     <button type="button" className="btn btn-primary no-print" onClick={() => window.print()}>Imprimir comprobante</button>
@@ -84,6 +96,7 @@ export default function MisReservas() {
           <div>
             <h2 className="h6 mb-1">{booking.nombreCanchaForaneo || `Cancha ${booking.idCancha}`}</h2>
             <p className="small mb-1">{booking.fechaReserva} · {booking.horaInicio.slice(0, 5)}–{booking.horaFin.slice(0, 5)}</p>
+            {booking.implementos?.length > 0 && <EquipmentList items={booking.implementos} />}
             <span className="badge text-bg-light">{booking.estadoReserva}</span>
           </div>
           <div className="d-flex gap-2 flex-wrap">

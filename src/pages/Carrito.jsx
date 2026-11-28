@@ -25,14 +25,14 @@ export default function Carrito() {
   const order = new URLSearchParams(search).get("webpay");
   const key = `aacm:carrito:pago:${user?.id}`;
   const courtItems = cart.items.filter((item) => item.courtId);
-  const mixed = courtItems.length > 0 && courtItems.length !== cart.items.length;
-  const payable = courtItems.length ? courtItems : cart.items;
-  const missingBlocks = payable.some((item) => !item.date || !item.hours?.length);
-  const signature = JSON.stringify([cart.coupon, courtItems.map(({ id, date, hours }) => [id, date, hours])]);
+  const equipment = cart.items.filter((item) => !item.courtId);
+  const unavailable = courtItems.length > 0 && equipment.some((item) => !item.equipmentId);
+  const missingBlocks = cart.items.some((item) => !item.date || !item.hours?.length);
+  const signature = JSON.stringify([cart.coupon, cart.items.map(({ id, date, hours, quantity }) => [id, date, hours, quantity])]);
   const percentage = Math.max(cart.coupon ? 10 : 0, benefit?.token === token ? benefit.porcentaje : 0);
-  const subtotal = mixed ? courtItems.reduce((amount, item) => amount + item.precio * item.quantity, 0) : cart.subtotal;
+  const subtotal = cart.subtotal;
   const discount = courtItems.length
-    ? courtItems.reduce((amount, item) => amount + Math.round(item.precio * percentage / 100) * item.quantity, 0) : cart.discount;
+    ? cart.items.reduce((amount, item) => amount + Math.round(item.precio * percentage / 100) * item.quantity, 0) : cart.discount;
 
   useEffect(() => {
     if (!token || !usesBackend) return;
@@ -69,7 +69,7 @@ export default function Carrito() {
   }, []);
 
   const checkout = async () => {
-    if (submitting || missingBlocks || !user) return;
+    if (submitting || missingBlocks || unavailable || !user) return;
     setMessage(null);
     if (!courtItems.length) {
       const [first] = cart.items;
@@ -89,9 +89,9 @@ export default function Carrito() {
         const details = courtItems.flatMap((item) => item.hours.map((hour) => ({
           courtId: item.courtId, userId: user.id, date: item.date, hour, coupon: cart.coupon,
         })));
-        const booked = await createCartBookings(details, token);
+        const booked = await createCartBookings(details, token, equipment);
         const id = Array.isArray(booked) ? Math.min(...booked.map((item) => item.idReserva)) : booked.idReserva;
-        pending = { id, signature, mixed, ids: courtItems.map((item) => item.id), snapshot: localStorage.getItem(CART_KEY) };
+        pending = { id, signature, snapshot: localStorage.getItem(CART_KEY) };
         sessionStorage.setItem(key, JSON.stringify(pending));
       }
       const approved = await openWebpay(pending.id, token);
@@ -119,7 +119,7 @@ export default function Carrito() {
     {isWebpayOrder(order) && !message && <p role="status">Verificando el pago con Webpay.</p>}
     {!user && <p className="alert alert-info"><Link to="/login" state={{ returnToCart: true, webpayOrder: order }}>Inicia sesión</Link> para continuar.</p>}
     {missingBlocks && <p className="alert alert-warning">Vuelve al catálogo y selecciona el bloque de los artículos que todavía no tienen horario.</p>}
-    {mixed && <p className="alert alert-info">El total corresponde a las canchas. Después de pagar, los implementos quedan en el carrito para registrarlos por separado.</p>}
+    {unavailable && <p className="alert alert-warning">Para pagar todo junto, elige implementos registrados en el inventario municipal.</p>}
     {usesBackend && cart.items.length > 0 && !courtItems.length && <p className="small text-muted">Los implementos se registran en este navegador.</p>}
     <div className="row g-4">
       <div className="col-lg-8">
@@ -140,7 +140,7 @@ export default function Carrito() {
         <CartSummary subtotal={subtotal} discount={discount} total={subtotal - discount} couponInput={couponInput}
           setCouponInput={setCouponInput} onApplyCoupon={() => setCouponMsg(cart.applyCoupon(couponInput) ? "Cupón SANMIGUEL aplicado." : "Cupón inválido.")}
           couponMsg={couponMsg} discountApplied={cart.discountApplied} onCheckout={checkout}
-          checkoutLabel={courtItems.length ? "Pagar" : "Registrar reserva"} disabled={!user || submitting || isWebpayOrder(order) || missingBlocks || !cart.items.length || cart.waitingForCatalog} />
+          checkoutLabel={courtItems.length ? "Pagar" : "Registrar reserva"} disabled={!user || submitting || isWebpayOrder(order) || missingBlocks || unavailable || !cart.items.length || cart.waitingForCatalog} />
       </div>
     </div>
   </div>;
