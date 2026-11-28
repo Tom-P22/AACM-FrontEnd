@@ -53,7 +53,7 @@ export function AuthProvider({ children }) {
     ...state, loading, usesBackend,
     register: (data) => run(() => auth.register(data)),
     login: (correo, password) => run(() => auth.login(correo, password)),
-    updateProfile: usesBackend ? undefined : (data) => run(() => auth.updateProfile(state.user?.id, data)),
+    updateProfile: (data) => run(() => auth.updateProfile(state.user?.id, data)),
     logout,
     isAdmin: state.user?.role === "admin",
     canAccessAdmin: hasPermission(state.user, "admin:access"),

@@ -22,6 +22,7 @@ function Registro() {
     region: "",
     comuna: "",
     direccion: "",
+    telefono: "",
     password: "",
     confirmPassword: "",
   });
@@ -83,16 +84,16 @@ function Registro() {
     }
 
     // Fecha de nacimiento
-    if (!usesBackend && !form.fechaNac) {
+    if (!form.fechaNac) {
       e.fechaNac = "La fecha de nacimiento es obligatoria";
-    } else if (!usesBackend && !validarMayorDeEdad(form.fechaNac)) {
+    } else if (!validarMayorDeEdad(form.fechaNac)) {
       e.fechaNac = "Debes tener al menos 18 años";
     }
 
     // Región / comuna / dirección
-    if (!usesBackend && !form.region) e.region = "Selecciona una región";
-    if (!usesBackend && !form.comuna) e.comuna = "Selecciona una comuna";
-    if (!usesBackend && !form.direccion.trim()) e.direccion = "La dirección es obligatoria";
+    if (!form.region) e.region = "Selecciona una región";
+    if (!form.comuna) e.comuna = "Selecciona una comuna";
+    if (!form.direccion.trim()) e.direccion = "La dirección es obligatoria";
 
     // Contraseña
     if (!form.password) {
@@ -230,7 +231,6 @@ function Registro() {
               </small>
             </div>
 
-            {!usesBackend && <>
             {/* Fecha nacimiento */}
             <div className="col-md-6">
               <label htmlFor="registro-fechaNac" className="form-label fw-semibold">
@@ -321,7 +321,11 @@ function Registro() {
               )}
             </div>
 
-            </>}
+            <div className="col-md-6">
+              <label htmlFor="registro-telefono" className="form-label fw-semibold">Teléfono</label>
+              <input id="registro-telefono" name="telefono" type="tel" autoComplete="tel" maxLength={30}
+                className="form-control" value={form.telefono} onChange={handleChange} />
+            </div>
             {/* Password */}
             <div className="col-md-6">
               <label htmlFor="registro-password" className="form-label fw-semibold">Contraseña *</label>
