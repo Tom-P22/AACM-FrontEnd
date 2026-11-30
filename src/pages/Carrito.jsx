@@ -6,7 +6,7 @@ import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { useReservations } from "../context/ReservationContext";
 import { createCartBookings } from "../utils/gatewayReservas";
-import { confirmWebpay, isWebpayOrder, openWebpay } from "../utils/gatewayWebpay";
+import { confirmWebpay, getWebpayTariff, isWebpayOrder, openWebpay } from "../utils/gatewayWebpay";
 import { solicitar } from "../utils/gatewaySolicitudes";
 import { municipalRequest } from "../utils/gatewayMunicipal";
 import { CART_KEY } from "../utils/cart";
@@ -100,6 +100,11 @@ export default function Carrito() {
     }
     setSubmitting(true);
     try {
+      const { pagoHabilitado } = await getWebpayTariff();
+      if (!pagoHabilitado) {
+        setMessage({ success: false, text: "El pago con Webpay de prueba no está habilitado." });
+        return;
+      }
       let pending = JSON.parse(sessionStorage.getItem(key) || "null");
       if (pending?.signature !== signature) {
         const details = courtItems.flatMap((item) => item.hours.map((hour) => ({
