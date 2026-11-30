@@ -154,7 +154,7 @@ export default function Admin() {
               <option value="local">Consultas de este navegador</option>
             </select>
           </div>}
-          {consultationSource === "local" && messages.length > 0 ? <MessagesPanel /> : <RequestList token={token} admin />}
+          {consultationSource === "local" && messages.length > 0 ? <MessagesPanel /> : <RequestList token={token} users={allUsers} admin />}
         </> : <MessagesPanel />}
       </>}
     </main>

@@ -181,6 +181,7 @@ function Revision({ detail, draft, onBack, onSave }) {
 function ticketView(ticket, mensajes) {
   return {
     id: ticket.idTicket, soporte: true, tipo: "INCIDENTE",
+    idUsuario: ticket.idUsuario,
     nombre: "Vecino #" + ticket.idUsuario,
     creada: ticket.fechaCreacion,
     cerrada: ticket.estado === "RESUELTO",
@@ -200,7 +201,7 @@ function requestDetail(token, admin, item, suffix = "", method = "GET", body) {
     .then(({ ticket, mensajes }) => ticketView(ticket, mensajes));
 }
 
-export function RequestList({ token, userId, admin = false, created }) {
+export function RequestList({ token, userId, userName, users = [], admin = false, created }) {
   const [items, setItems] = useState(null);
   const [selection, setSelection] = useState(null);
   const [record, setRecord] = useState(null);
@@ -233,10 +234,14 @@ export function RequestList({ token, userId, admin = false, created }) {
     return () => { active = false; };
   }, [admin, selection, token]);
   const selected = record?.selection === selection ? record : null;
+  const owner = (item) => item.soporte && admin ? users.find((account) => account.id === item.idUsuario) : undefined;
+  const author = (item) => item.soporte
+    ? (admin ? owner(item)?.nombre : item.idUsuario === userId ? userName : undefined) || item.nombre
+    : item.nombre;
   const statusOptions = { ...estados, PENDIENTE: "Recibidas", CERRADA: "Cerradas" };
   const visible = items?.filter((item) => !admin || (
     (!status || (item.cerrada ? "CERRADA" : item.estado) === status) &&
-    matchesQuery(query, [item.id, tipos[item.tipo], item.nombre, item.correo, item.mensaje])
+    matchesQuery(query, [item.id, tipos[item.tipo], author(item), owner(item)?.correo ?? item.correo, item.mensaje])
   ));
 
   const sync = (updated) => setItems((previous) => previous?.map((item) => listKey(item) === listKey(updated) ? { ...item, ...updated } : item));
@@ -261,7 +266,7 @@ export function RequestList({ token, userId, admin = false, created }) {
     <div className="list-group">
       {visible?.map((item) => <button type="button" className="list-group-item list-group-item-action d-flex align-items-center gap-2 flex-wrap justify-content-between py-2"
         key={listKey(item)} onClick={() => { setRecord(null); setSelection(item); }}>
-        <span className="text-break">{tipos[item.tipo]} #{item.id}{admin ? " · " + item.nombre : ""}</span>
+        <span className="text-break">{tipos[item.tipo]} #{item.id}{admin ? " · " + author(item) : ""}</span>
         <span className="badge text-bg-light">{item.cerrada ? "Cerrada" : estados[item.estado]}</span>
       </button>)}
     </div>
@@ -269,7 +274,7 @@ export function RequestList({ token, userId, admin = false, created }) {
       onClose={() => { setSelection(null); setRecord(null); }}>
       {!selected && <p role="status">Cargando conversación.</p>}
       {selected?.error && <p className="alert alert-danger" role="alert">{selected.error}</p>}
-      {selected?.detail && <TicketConversation key={listKey(selection)} detail={selected.detail} admin={admin}
+      {selected?.detail && <TicketConversation key={listKey(selection)} detail={{ ...selected.detail, nombre: author(selected.detail) }} admin={admin}
         onUpdate={async (path, method, body) => {
           const detail = await requestDetail(token, admin, selection, path, method, body);
           sync({ id: detail.id, soporte: detail.soporte, estado: detail.estado, cerrada: detail.cerrada });
@@ -308,7 +313,7 @@ export default function Solicitudes() {
       {usesBackend && <div className="d-flex flex-wrap gap-2"><button type="button" className="btn btn-outline-primary" onClick={() => setParams({ nueva: "incidente" })}>Reportar incidente</button><button type="button" className="btn btn-primary" onClick={() => setParams({ nueva: "consulta" })}>Nueva solicitud</button></div>}
     </div>
     {created && <p className="alert alert-success" role="status">{typeof created === "number" ? "Solicitud #" + created : "Ticket de " + created} enviado.</p>}
-    {usesBackend ? <RequestList token={token} userId={user.id} created={created} /> : <p className="text-muted">El seguimiento de solicitudes está disponible con el servicio municipal conectado.</p>}
+    {usesBackend ? <RequestList token={token} userId={user.id} userName={user.nombre} created={created} /> : <p className="text-muted">El seguimiento de solicitudes está disponible con el servicio municipal conectado.</p>}
     {usesBackend && form === "incidente" && <Dialog title="Nuevo ticket de soporte" onClose={close}>
       <GatewayContactForm user={user} token={token} embedded onCreated={(id) => { setCreated("incidente #" + id); close(); }} />
     </Dialog>}

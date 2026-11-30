@@ -184,6 +184,7 @@ it("publica la cancha real y recarga el catálogo de recintos", async () => {
     await operator.selectOptions(screen.getByLabelText(/Categoría/), "Canchas");
     await operator.type(screen.getByLabelText(/Nombre/), "Nueva cancha");
     await operator.type(screen.getByLabelText(/Capacidad/), "12");
+    await operator.type(screen.getByLabelText(/Precio por bloque/), "19000");
     await operator.type(screen.getByLabelText(/Dirección/), "Calle municipal 90");
     await screen.findByRole("option", { name: "Estadio municipal" });
     await operator.selectOptions(screen.getByLabelText(/Recinto municipal/), "3");
@@ -191,7 +192,22 @@ it("publica la cancha real y recarga el catálogo de recintos", async () => {
     expect(onSaved).toHaveBeenCalledOnce();
     expect(refreshCatalog).toHaveBeenCalledOnce();
     expect(request.mock.calls[1][0]).toBe("/api/v1/canchas");
-    expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({ recintoId: 3, capacidad: 12, nombre: "Nueva cancha" });
+    expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({ recintoId: 3, capacidad: 12, nombre: "Nueva cancha", precio: 19000 });
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("muestra el nombre del vecino en el incidente y su conversación", async () => {
+  const operator = userEvent.setup();
+  const ticket = { idTicket: 8, idUsuario: 7, idCancha: 1, tipoIncidente: "INFRAESTRUCTURA", estado: "ABIERTO", descripcion: "Malla suelta" };
+  vi.stubGlobal("fetch", vi.fn(async (url) => {
+    if (url.endsWith("/soporte/admin/tickets/8")) return Response.json({ ticket, mensajes: [] });
+    if (url.endsWith("/soporte/tickets")) return Response.json([ticket]);
+    return Response.json([]);
+  }));
+  try {
+    renderPage(<RequestList admin token="demo" users={[{ id: 7, nombre: "Vecino de prueba" }]} />);
+    await operator.click(await screen.findByRole("button", { name: /Vecino de prueba/ }));
+    expect(await screen.findByText("Vecino de prueba", { exact: true })).toBeInTheDocument();
   } finally { vi.unstubAllGlobals(); }
 });
 
