@@ -92,18 +92,20 @@ export default function Productos() {
         <h2 className="h3 fw-bold m-0">
           Catálogo de Canchas y Artículos Deportivos
         </h2>
-        <QuickCreate type="products" />
-        <select
-          aria-label="Filtrar por categoría"
-          className="form-select w-auto"
-          value={filtro}
-          onChange={(e) => setFiltro(e.target.value)}
-        >
-          <option value="ALL">Todas las Categorías</option>
-          <option value="Canchas">Canchas Deportivas</option>
-          <option value="Implementos">Implementos Deportivos</option>
-          <option value="Indumentaria">Indumentaria y Petos</option>
-        </select>
+        <div className="ms-auto d-flex align-items-center justify-content-end flex-wrap gap-3">
+          <select
+            aria-label="Filtrar por categoría"
+            className="form-select w-auto"
+            value={filtro}
+            onChange={(e) => setFiltro(e.target.value)}
+          >
+            <option value="ALL">Todas las Categorías</option>
+            <option value="Canchas">Canchas Deportivas</option>
+            <option value="Implementos">Implementos Deportivos</option>
+            <option value="Indumentaria">Indumentaria y Petos</option>
+          </select>
+          <QuickCreate type="products" />
+        </div>
       </div>
 
       <div className="mb-3"><label htmlFor="producto-buscar" className="form-label">Buscar producto o cancha</label><input id="producto-buscar" type="search" className="form-control" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, descripción o categoría" /></div>
