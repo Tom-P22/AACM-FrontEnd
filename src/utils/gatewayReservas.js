@@ -43,7 +43,7 @@ export async function listAvailableHours(courtId, date, token, signal) {
   return hours.map((hour) => hour.slice(0, 5));
 }
 
-function bookingDetails({ courtId, userId, date, hour, coupon }) {
+function bookingDetails({ courtId, userId, date, hour, coupon, price }) {
   const [year, month, day] = date.split("-");
   const endHour = String(Number(hour.slice(0, 2)) + 1).padStart(2, "0");
   return {
@@ -53,6 +53,7 @@ function bookingDetails({ courtId, userId, date, hour, coupon }) {
       horaInicio: `${hour}:00`,
       horaFin: `${endHour}:00:00`,
       ...(coupon && { cupon: coupon }),
+      ...(Number.isInteger(price) && price > 0 && { precioEsperado: price }),
   };
 }
 

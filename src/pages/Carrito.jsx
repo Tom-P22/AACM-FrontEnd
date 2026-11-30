@@ -108,7 +108,7 @@ export default function Carrito() {
       let pending = JSON.parse(sessionStorage.getItem(key) || "null");
       if (pending?.signature !== signature) {
         const details = courtItems.flatMap((item) => item.hours.map((hour) => ({
-          courtId: item.courtId, userId: user.id, date: item.date, hour, coupon: cart.coupon,
+          courtId: item.courtId, userId: user.id, date: item.date, hour, coupon: cart.coupon, price: item.precio,
         })));
         const booked = await createCartBookings(details, token, equipment);
         const id = Array.isArray(booked) ? Math.min(...booked.map((item) => item.idReserva)) : booked.idReserva;

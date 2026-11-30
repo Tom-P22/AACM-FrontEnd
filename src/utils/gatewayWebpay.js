@@ -23,13 +23,8 @@ async function request(path, token, signal) {
 }
 
 export async function getWebpayTariff(signal) {
-  const { monto, pagoHabilitado } = await request("/tarifa", null, signal);
-  if (!Number.isSafeInteger(monto) || monto <= 0) throw new Error("Tarifa de prueba inválida.");
-  return { monto, pagoHabilitado: pagoHabilitado !== false };
-}
-
-export async function getWebpayAmount(signal) {
-  return (await getWebpayTariff(signal)).monto;
+  const { pagoHabilitado } = await request("/tarifa", null, signal);
+  return { pagoHabilitado: pagoHabilitado !== false };
 }
 
 export async function openWebpay(reservationId, token) {

@@ -44,7 +44,7 @@ export default function ContentEditor({ type, initialRecord, onClose, onSaved })
         const fechaRegistro = (form.fechaRegistro || localDate()).split("-").reverse().join("-");
         const saved = await saveManagedCourt(token, form.courtId, {
           nombre: form.nombre.trim(), tipoDeCancha: form.tipoDeCancha || "SINTETICA", fechaRegistro,
-          direccion: form.direccion.trim(), capacidad: Number(form.capacidad),
+          direccion: form.direccion.trim(), capacidad: Number(form.capacidad), precio: Number(form.precio),
           ...(!form.courtId && { recintoId: Number(form.recintoId) }),
         });
         if (Number.isInteger(form.id)) {
@@ -106,6 +106,10 @@ export default function ContentEditor({ type, initialRecord, onClose, onSaved })
           <div className="col-md-4">
             <label htmlFor="cancha-capacidad" className="form-label">Capacidad *</label>
             <input id="cancha-capacidad" name="capacidad" type="number" min="1" max="100000" step="1" className="form-control" value={form.capacidad || ""} onChange={change} required />
+          </div>
+          <div className="col-md-4">
+            <label htmlFor="cancha-precio" className="form-label">Precio por bloque (CLP) *</label>
+            <input id="cancha-precio" name="precio" type="number" min="1" max="10000000" step="1" className="form-control" value={form.precio ?? ""} onChange={change} required />
           </div>
           {!form.courtId && <div className="col-md-4">
             <label htmlFor="cancha-recinto" className="form-label">Recinto municipal *</label>

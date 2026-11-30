@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { listActiveCourts } from "../utils/gatewayCanchas.js";
 import { listEquipment } from "../utils/gatewayInventario";
-import { getWebpayAmount } from "../utils/gatewayWebpay";
 
 const courtImages = {
   PASTO_NATURAL: "/img/TallerFutbol.jpg",
@@ -10,7 +9,7 @@ const courtImages = {
   PARQUET: "/img/Basketball.jpg",
 };
 
-export function courtProduct(court, webpayAmount, localProducts = []) {
+export function courtProduct(court, localProducts = []) {
   const reference = localProducts.find((item) => item.categoria === "Canchas" &&
     (item.courtId === court.idCancha || item.nombre.toLowerCase() === court.nombre.toLowerCase()));
   return {
@@ -18,7 +17,7 @@ export function courtProduct(court, webpayAmount, localProducts = []) {
     courtId: court.idCancha,
     nombre: court.nombre,
     categoria: "Canchas",
-    precio: webpayAmount ?? court.precio,
+    precio: court.precio,
     imagen: reference?.imagen ?? courtImages[court.tipoDeCancha] ?? "/img/CanchaSintetica.jpg",
     descripcion: [court.recinto, court.direccion].filter(Boolean).join(" · "),
     capacidad: court.capacidad,
@@ -52,7 +51,7 @@ export function equipmentProduct(item, localProducts) {
 export function useGatewayCatalog(usesBackend, localProducts) {
   const [catalog, setCatalog] = useState({ courts: [], loading: true, error: "" });
   const [catalogAttempt, setCatalogAttempt] = useState(0);
-  const [webpayAmount, setWebpayAmount] = useState(null);
+
   const [equipment, setEquipment] = useState({ items: [], loading: true, error: "" });
 
   useEffect(() => {
@@ -65,15 +64,6 @@ export function useGatewayCatalog(usesBackend, localProducts) {
       .catch((error) => {
         if (!controller.signal.aborted) setCatalog({ courts: [], loading: false, error: error.message });
       });
-    return () => controller.abort();
-  }, [usesBackend, catalogAttempt]);
-
-  useEffect(() => {
-    if (!usesBackend) return;
-    const controller = new AbortController();
-    getWebpayAmount(controller.signal)
-      .then((amount) => { if (!controller.signal.aborted) setWebpayAmount(amount); })
-      .catch(() => { if (!controller.signal.aborted) setWebpayAmount(null); });
     return () => controller.abort();
   }, [usesBackend, catalogAttempt]);
 
@@ -93,7 +83,7 @@ export function useGatewayCatalog(usesBackend, localProducts) {
   const sameName = (left, right) => left.nombre.toLowerCase() === right.nombre.toLowerCase();
   const equipmentProducts = equipment.items.map((item) => equipmentProduct(item, localProducts));
   const products = usesBackend ? [
-    ...catalog.courts.map((court) => courtProduct(court, webpayAmount, localProducts)),
+    ...catalog.courts.map((court) => courtProduct(court, localProducts)),
     ...equipmentProducts,
   ] : localProducts;
   const refreshCatalog = () => {
@@ -113,5 +103,5 @@ export function useGatewayCatalog(usesBackend, localProducts) {
       return matches.length === 1 ? { ...matches[0], id: item.id } : item;
     }),
   ] : products;
-  return { catalogProducts: products, cartProducts, catalog, equipment, refreshCatalog, webpayAmount };
+  return { catalogProducts: products, cartProducts, catalog, equipment, refreshCatalog };
 }

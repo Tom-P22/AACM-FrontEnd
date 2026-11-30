@@ -41,7 +41,7 @@ export default function ContentManager({ type, readOnly = false }) {
     ...content.products.filter((product) => (!managedInventory || (!product.equipmentId && !product.courtId)) &&
       !courts.some((item) => product.categoria === "Canchas" && item.nombre.toLowerCase() === product.nombre.toLowerCase()) && !municipal.some((item) => item.categoria === product.categoria &&
       item.nombre.toLowerCase() === product.nombre.toLowerCase())),
-    ...courts.map((court) => courtProduct(court, content.webpayAmount, content.products)),
+    ...courts.map((court) => courtProduct(court, content.products)),
     ...municipal.map((item) => ({ ...equipmentProduct(item, content.products), stock: item.stockTotal ?? item.stockDisponible })),
   ];
   const [detail, setDetail] = useState(null);
