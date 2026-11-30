@@ -11,6 +11,9 @@ export function createGatewayAuth(storage, request = fetch) {
     } catch {
       throw new Error("No se pudo conectar con el Gateway. Intenta nuevamente.");
     }
+    if (response.status === 502 || response.status === 504) {
+      throw new Error("El Gateway de AACM no pudo responder. Revisa el backend o el túnel SSH.", { cause: response.status });
+    }
     if (!response.ok) {
       let status = response.status;
       if (path === profilePath && status === 500) {

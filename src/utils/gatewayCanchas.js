@@ -9,6 +9,9 @@ export async function listActiveCourts(signal, request = fetch) {
     throw new Error("No se pudo conectar con el Gateway.");
   }
 
+  if (response.status === 502 || response.status === 504) {
+    throw new Error("El Gateway de AACM no pudo responder. Revisa el backend o el túnel SSH.", { cause: response.status });
+  }
   if (!response.ok) throw new Error("No se pudieron cargar las canchas.");
 
   let courts;

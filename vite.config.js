@@ -6,7 +6,11 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': process.env.AACM_GATEWAY_URL || 'http://localhost:8080',
+      '/api': {
+        target: process.env.AACM_GATEWAY_URL || 'http://127.0.0.1:8080',
+        changeOrigin: true,
+        proxyTimeout: 30_000,
+      },
     },
   },
 })
